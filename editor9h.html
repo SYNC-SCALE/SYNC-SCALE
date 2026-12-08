@@ -94,7 +94,7 @@
 <body>
 
 <div id="bar">
-  <strong style="white-space:nowrap">Editor 9-H</strong>
+  <strong style="white-space:nowrap">Editor 9-G</strong>
   <div class="sep"></div>
   <button class="tool on" data-tool="click">クリック<span class="key">A</span></button>
   <button class="tool" data-tool="wipe">ワイプ<span class="key">S</span></button>
@@ -150,6 +150,7 @@
       <button class="tab" data-tab="timing">ﾀｲﾐﾝｸﾞ</button>
       <button class="tab" data-tab="sel">選択</button>
       <button class="tab" data-tab="valid">検査</button>
+      <button class="tab" data-tab="diff">難易度</button>
       <button class="tab" data-tab="help">操作</button>
     </div>
     <div id="controls">
@@ -230,6 +231,16 @@
         <div id="msgs" class="dim">—</div>
       </div>
       <!-- 操作 -->
+      <div class="tabpage" data-page="diff">
+        <h4>難易度概算（物量ベース・簡易版）</h4>
+        <div class="row"><button class="minibtn" id="diffRun">現在の譜面を概算</button></div>
+        <div class="dim" id="diffParamSrc" style="font-size:11px;margin:6px 0">パラメータ読込中…</div>
+        <div id="diffOut" style="font-size:12px;line-height:1.6">「現在の譜面を概算」を押すと、編集中の譜面（現在の難易度スロット）を解析します。</div>
+        <div class="dim" style="font-size:11px;margin-top:8px;line-height:1.6">
+          パラメータは <b>difficulty-params.json</b> で外部調整します（エディタ内では変更不可）。<br>
+          ※ ローカル(file://)では外部JSONを読めず内蔵既定値になる場合があります。
+        </div>
+      </div>
       <div class="tabpage" data-page="help">
         <div class="dim" style="font-size:11px;line-height:1.7">
           <b style="color:#9fb0c8">ツール</b>: A クリック / S ワイプ / D ホールド / F トレース / G 選択<br>
@@ -2939,5 +2950,455 @@ if(typeof module!=='undefined'&&module.exports){
     buildDistanceTables,buildOffsetPieces,offsetAt,hispeedMultiplier,Proj,visibilityAt};
 }
 </script>
+<script>
+/* ===== 難易度概算 (difficulty-analyzer より移植・簡易版) ===== */
+/* パラメータは difficulty-params.json で外部調整（読込失敗時は下記フォールバック）。UIからの調整は不可。 */
+const DiffCalc=(function(){
+"use strict";
+class ETiming{
+  constructor(timeSignatures,bpmChanges,measureCount){
+    if(!timeSignatures.length||timeSignatures[0].m!==0)throw new Error('timeSignatures は measure 0 から始める必要があります');
+    if(!bpmChanges.length)throw new Error('bpmChanges が空です');
+    this.sigs=timeSignatures.slice().sort((a,b)=>a.m-b.m);
+    this.bpms=bpmChanges.slice().sort((a,b)=>(a.time.m-b.time.m)||(a.time.n*b.time.d-b.time.n*a.time.d));
+    this.measureCount=measureCount||512;
+    this._build();
+  }
+  sigAt(m){let s=this.sigs[0];for(const x of this.sigs)if(x.m<=m)s=x;return s;}
+  quartersIn(m){const s=this.sigAt(m);return 4*s.beats/s.beatUnit;}
+  _build(){
+    this.mq=[0];
+    for(let m=0;m<this.measureCount;m++)this.mq.push(this.mq[m]+this.quartersIn(m));
+    this.bq=this.bpms.map(c=>this.mq[c.time.m]+this.quartersIn(c.time.m)*(c.time.n/c.time.d));
+    this.bsec=[0];
+    for(let i=1;i<this.bpms.length;i++)this.bsec.push(this.bsec[i-1]+(this.bq[i]-this.bq[i-1])*60/this.bpms[i-1].bpm);
+  }
+  qToSec(q){let i=0;for(let k=0;k<this.bq.length;k++)if(this.bq[k]<=q+1e-12)i=k;return this.bsec[i]+(q-this.bq[i])*60/this.bpms[i].bpm;}
+  toSec(t){return this.qToSec(this.mq[t.m]+this.quartersIn(t.m)*(t.n/t.d));}
+}
+
+// --- フォールバック既定パラメータ（difficulty-params.json が読めない場合に使用）---
+const DEFAULTS={
+  // ノーツ種別の基礎ウェイト（瞬間打鍵）: tap > hold >= wipe
+  W_CLICK:1.00, W_HOLD:0.40, W_WIPE:0.20,
+  // 指（レーン）ウェイト: 薬指(1,6) > 中指(2,5) > 人差し指(3,4)
+  LW_RING:1.05, LW_MIDDLE:1.00, LW_INDEX:0.95,
+  // 和音（同時押し）判定の時間窓[ms] と割引（<1＝減点）
+  CHORD_EXACT_MS:5, CHORD_MICRO_MS:30,
+  CHORD_FACTOR_EXACT:0.70,   // 同時押し（減点大）
+  CHORD_FACTOR_MICRO:0.80,   // 微ズレ同時押し（減点小）
+  CROSS_FACTOR_EXACT:0.90,   // 左右にまたぐ同時押し（リズム共有・弱い減点）
+  CROSS_FACTOR_MICRO:0.95,
+  // 連続ワイプ（同レーン）割引・窓
+  WIPE_RUN_FACTOR:0.80, WIPE_RUN_WIN_MS:500,
+  // 連続ホールド（同レーン・間にタップ無し）割引・接続許容ギャップ
+  HOLD_CHAIN_FACTOR:0.70, HOLD_CHAIN_GAP_MS:200,
+  // 運指（指遷移）コスト
+  JACK:1.20, JACK_FAST:0.60, JACK_FAST_REF_MS:150,  // 同指連打は速いほど重い
+  PAIR_RING_MIDDLE:1.20, PAIR_MIDDLE_INDEX:0.90, PAIR_RING_INDEX:1.20,
+  // 階段（片手ロール）: わずか割引 / 折り返しは中立 / 崩れ順 加点
+  STAIR_WIN_MS:150, STAIR_FACTOR:0.95, STAIR_SCRAMBLE:1.20,
+  // リズム難（オンセット間隔を小節比で約分し分母で評価。すべて倍率）
+  RHY_INTEGER:0.70, RHY_SYNCO:1.20, RHY_TRIPLET:1.01, RHY_ODD:1.40, RHY_CAP:1.80,
+  // タップ同時/直後のワイプ・ホールド割引（同じ手）
+  TAP_RIDE_WIN_MS:60, TAP_RIDE_FACTOR:0.85,
+  // 拘束配置: 長いホールドを押しながら同手別レーンを取る → 加点
+  CONSTRAIN_FACTOR:1.40, CONSTRAIN_MIN_MS:250,
+  // ホールド上のワイプ=0 / ホールド上にタップ(敷譜面)=ホールド割引
+  HOLD_BED_FACTOR:0.55,
+  // 微縦連: 同レーン連続3打目以降の追加加点
+  MICRO_JACK_WIN_MS:200, JACK_LONG_FACTOR:1.20,
+  // トリル（両手<乱打<片手<対称<非対称）長さ・密度でスケール
+  TRILL_WIN_MS:220, TRILL_MIN:4, TRILL_LEN_REF:12,
+  TRILL_TWOHAND:0.95, TRILL_RANDOM:0.98, TRILL_ONEHAND:1.10, TRILL_SYM:1.20, TRILL_ASYM:1.30,
+  // 密度strainの減衰時定数[s]
+  TAU_DECAY:0.40,
+  // 疲労（遅い蓄積）
+  TAU_FAT:5.0, FAT_GAIN:1.0, FAT_SCALE:0.08, HOLD_FAT_PER_SEC:1.10,
+  // 集約（ピーク重視の幾何重み）
+  AGG_DECAY:0.95,
+  // raw → レベル写像（校正アンカー未設定時。真の校正は実譜面でアンカー指定を推奨）
+  LV_A:1.90, LV_B:0.62, LV_MAX:25.0,
+};
+function fingerOf(lane){return lane<3?lane:5-lane;}          // 1,6→0 / 2,5→1 / 3,4→2
+function handOf(lane){return lane<3?'L':'R';}
+
+function laneWeight(lane,CFG){
+  const f=fingerOf(lane);
+  return f===0?CFG.LW_RING:f===1?CFG.LW_MIDDLE:CFG.LW_INDEX;
+}
+function typeWeight(type,CFG){
+  return type==='hold'?CFG.W_HOLD:type==='wipe'?CFG.W_WIPE:CFG.W_CLICK;
+}
+function pairCost(a,b,CFG){
+  if(a===b)return CFG.JACK;                 // 同指（ジャック）
+  const lo=Math.min(a,b),hi=Math.max(a,b);
+  if(lo===0&&hi===1)return CFG.PAIR_RING_MIDDLE;
+  if(lo===1&&hi===2)return CFG.PAIR_MIDDLE_INDEX;
+  return CFG.PAIR_RING_INDEX;               // 0-2（開き）
+}
+function gcdInt(a,b){a=Math.abs(a);b=Math.abs(b);while(b){const t=a%b;a=b;b=t;}return a||1;}
+// 小節に対する間隔を約分した p/q を分母で評価（音楽的に珍しいほど加点）
+function rhythmMult(p,q,CFG){
+  if(q<=1)return CFG.RHY_INTEGER;                   // 整数拍/小節 → ×0.93
+  let qq=q,t2=0,t3=0;
+  while(qq%2===0){qq/=2;t2++;}
+  while(qq%3===0){qq/=3;t3++;}
+  let m=1;                                           // 2の冪（1/8,1/16…）は ×1.0
+  if(qq>1){ m=CFG.RHY_ODD; }                          // 5以上の素因数（1/5,1/7…）→ ×1.18
+  else if(t3>0){ m=Math.pow(CFG.RHY_TRIPLET, t2+t3); } // 3系（1/12,1/24…大きいほど累乗で増）
+  else if(q>=8 && (p%2===1) && p>1){ m=CFG.RHY_SYNCO; } // 2の冪でも分子奇数の食い（3/8）→ ×1.06
+  return Math.min(CFG.RHY_CAP, m);
+}
+
+// 可視判定（ghost 除外）: 当該ノーツ時刻での所属レイヤー可視状態
+function noteVisible(layerVis,tSec,timing){
+  let v=true;
+  if(!layerVis)return v;
+  for(const e of layerVis){ if(timing.toSec(e.time)<=tSec)v=e.visible; else break; }
+  return v;
+}
+
+function analyze(chart,CFG){
+  const tm=chart.timing||chart;
+  const sigs=(tm.timeSignatures)||[{m:0,beats:4,beatUnit:4}];
+  const bpms=(tm.bpmChanges)||[{time:{m:0,n:0,d:1},bpm:120}];
+  // measureCount: 最大 measure を包含
+  let maxM=4;
+  for(const n of (chart.notes||[])){
+    const t=n.type==='trace'?((n.vertices&&n.vertices[0])?n.vertices[0].time:null):n.time;
+    if(t&&t.m>maxM)maxM=t.m;
+    if(n.endTime&&n.endTime.m>maxM)maxM=n.endTime.m;
+  }
+  const timing=new ETiming(sigs,bpms,maxM+8);
+  const layerMap={};
+  for(const l of (chart.layers||[]))layerMap[l.id]=l;
+
+  // ---- ヒットノーツ抽出（trace除外・ghost除外・click/hold/wipe のみ）----
+  const hits=[];
+  let excludedGhost=0, traceCount=0;
+  for(const n of (chart.notes||[])){
+    if(n.type==='trace'){traceCount++;continue;}
+    if(!(n.lane>=0&&n.lane<6))continue;
+    if(!(n.type==='click'||n.type==='hold'||n.type==='wipe'))continue;
+    const tSec=timing.toSec(n.time);
+    const lay=layerMap[n.layer];
+    if(lay&&!noteVisible(lay.visibility,tSec,timing)){excludedGhost++;continue;}
+    const h={lane:n.lane,type:n.type,hand:handOf(n.lane),finger:fingerOf(n.lane),t:tSec,dur:0,rat:n.time};
+    if(n.type==='hold'&&n.endTime)h.dur=Math.max(0,timing.toSec(n.endTime)-tSec);
+    hits.push(h);
+  }
+  if(!hits.length)return {empty:true,traceCount,excludedGhost};
+
+  const CE=CFG.CHORD_EXACT_MS/1000, CM=CFG.CHORD_MICRO_MS/1000;
+  const perHand={};
+
+  // ---- リズム難: 全オンセット間隔を小節比で約分し分母で評価 ----
+  const rhyAt=new Map();   // キー: round(t*1000) → rhythm mult
+  {
+    const onset=hits.slice().sort((a,b)=>a.t-b.t);
+    const posOf=r=>({num:r.m*r.d+r.n, den:r.d});
+    let prevPos=null;
+    for(const h of onset){
+      const key=Math.round(h.t*1000);
+      if(rhyAt.has(key))continue;             // 同一オンセット(和音)は一度だけ
+      if(prevPos!=null){
+        const a=posOf(h.rat);
+        let num=a.num*prevPos.den - prevPos.num*a.den, den=a.den*prevPos.den;
+        if(num<0)num=-num;
+        if(num===0){ rhyAt.set(key,1); }
+        else { const g=gcdInt(num,den); rhyAt.set(key, rhythmMult(num/g, den/g, CFG)); }
+      } else rhyAt.set(key,1);
+      prevPos=posOf(h.rat);
+    }
+  }
+
+  // ---- ホールド区間（拘束配置・ホールド上ワイプ/タップ 判定用）----
+  const holds=hits.filter(h=>h.type==='hold'&&h.dur>0).map(h=>({hand:h.hand,lane:h.lane,t0:h.t,t1:h.t+h.dur}));
+  const EPS=1e-4;
+  const constrainMin=CFG.CONSTRAIN_MIN_MS/1000;
+  function heldSameHandOtherLane(hand,lane,t){ // 長いホールドを押しながら同手別レーン
+    return holds.some(H=>H.hand===hand&&H.lane!==lane&&(H.t1-H.t0)>=constrainMin&&t>H.t0+EPS&&t<H.t1-EPS);
+  }
+  function heldSameLane(lane,t){ return holds.some(H=>H.lane===lane&&t>H.t0+EPS&&t<H.t1-EPS); }
+  function holdIsBed(hand,lane,t0,t1){ // ホールド区間中に同手のタップが乗る＝敷譜面
+    return hits.some(h=>h.type==='click'&&h.hand===hand&&h.t>t0+EPS&&h.t<t1-EPS);
+  }
+
+  // ---- トリル検出（グローバル・ABAB交互）----
+  const trillAt=new Map();  // round(t*1000) → trill mult（最大採用）
+  {
+    const sorted=hits.slice().sort((a,b)=>a.t-b.t);
+    const onsets=[]; let i=0;
+    while(i<sorted.length){
+      let j=i; const t0=sorted[i].t;
+      while(j+1<sorted.length && sorted[j+1].t-t0<=CM) j++;
+      const mem=sorted.slice(i,j+1);
+      const lanes=mem.map(m=>m.lane).sort((a,b)=>a-b);
+      const hands=new Set(mem.map(m=>m.hand));
+      onsets.push({t:t0,lanes,key:lanes.join(','),size:mem.length,hand:hands.size===1?[...hands][0]:'B'});
+      i=j+1;
+    }
+    const isSym=lanes=>{const s=new Set(lanes);return lanes.every(l=>s.has(5-l));};
+    const TW=CFG.TRILL_WIN_MS/1000;
+    const markRun=(run,base)=>{
+      if(run.length<CFG.TRILL_MIN)return;
+      const lf=Math.min(1.6, run.length/CFG.TRILL_LEN_REF);
+      const mult=1+(base-1)*lf;
+      for(const o of run){const k=Math.round(o.t*1000); trillAt.set(k, Math.max(trillAt.get(k)||1, mult));}
+    };
+    // 厳密2周期（固定ABAB）: 両手固定 / 片手 / 対称 / 非対称
+    i=0;
+    while(i<onsets.length){
+      if(i+1<onsets.length && onsets[i+1].t-onsets[i].t<=TW && onsets[i+1].key!==onsets[i].key){
+        const A=onsets[i].key,B=onsets[i+1].key;
+        let j=i+2;
+        while(j<onsets.length && onsets[j].t-onsets[j-1].t<=TW && onsets[j].key===(((j-i)%2===0)?A:B)) j++;
+        const run=onsets.slice(i,j);
+        if(run.length>=CFG.TRILL_MIN){
+          const a=onsets[i],b=onsets[i+1]; let base;
+          if(a.size>=2||b.size>=2) base=(isSym(a.lanes)&&isSym(b.lanes))?CFG.TRILL_SYM:CFG.TRILL_ASYM;
+          else base=(a.hand!==b.hand&&a.hand!=='B'&&b.hand!=='B')?CFG.TRILL_TWOHAND:CFG.TRILL_ONEHAND;
+          markRun(run,base); i=j; continue;
+        }
+      }
+      i++;
+    }
+    // 乱打トリル: 単ノーツで左右交互・レーンは可変
+    i=0;
+    while(i<onsets.length){
+      if(onsets[i].size===1 && onsets[i].hand!=='B'){
+        let j=i+1;
+        while(j<onsets.length && onsets[j].size===1 && onsets[j].hand!=='B' &&
+              onsets[j].t-onsets[j-1].t<=TW && onsets[j].hand!==onsets[j-1].hand) j++;
+        const run=onsets.slice(i,j);
+        if(run.length>=CFG.TRILL_MIN && new Set(run.map(o=>o.key)).size>2) markRun(run,CFG.TRILL_RANDOM);
+        if(j>i+1){i=j;continue;}
+      }
+      i++;
+    }
+  }
+
+  for(const hand of ['L','R']){
+    const ns=hits.filter(h=>h.hand===hand).sort((a,b)=>a.t-b.t||a.lane-b.lane);
+    const samples=[];
+    let S=0,F=0,prevT=null,prevFinger=null;
+    let prevSize=0,lastTapT=null,prevFinger2=null,prevDt=null;   // 階段・タップ乗り用
+    let runDir=null,runReversed=false;      // 階段（折り返し判定）
+    // 同レーン追跡（ワイプ連・ホールド連・微縦連）
+    const laneLastWipeT={}, laneLast={}, laneRun={};   // laneLast[lane]={type,tEnd} / laneRun[lane]={t,len}
+    let i=0;
+    while(i<ns.length){
+      // 和音クラスタ（開始から CM 以内）
+      let j=i; const t0=ns[i].t;
+      while(j+1<ns.length && ns[j+1].t-t0<=CM) j++;
+      const members=ns.slice(i,j+1);
+      const span=members[members.length-1].t-t0;
+      const isChord=members.length>=2;
+      const exact=span<=CE;
+      const hasClick=members.some(m=>m.type==='click');
+      // メンバーごとのウェイト（割引を内包）
+      let sum=0, holdDurSum=0;
+      let repFinger=members[0].finger, repLW=-1;
+      for(const m of members){
+        let w=typeWeight(m.type,CFG)*laneWeight(m.lane,CFG);
+        // ホールド上のワイプ（同レーンのホールド区間に重なる）→ 評点0
+        if(m.type==='wipe' && heldSameLane(m.lane,m.t)) w=0;
+        // 連続ワイプ（同レーン）
+        if(m.type==='wipe'){
+          const lw=laneLastWipeT[m.lane];
+          if(lw!=null && (m.t-lw)<=CFG.WIPE_RUN_WIN_MS/1000) w*=CFG.WIPE_RUN_FACTOR;
+          laneLastWipeT[m.lane]=m.t;
+        }
+        // 連続ホールド（同レーン・間にタップ無し）＋敷譜面割引
+        if(m.type==='hold'){
+          const ll=laneLast[m.lane];
+          if(ll && ll.type==='hold' && (m.t-ll.tEnd)<=CFG.HOLD_CHAIN_GAP_MS/1000) w*=CFG.HOLD_CHAIN_FACTOR;
+          if(holdIsBed(m.hand,m.lane,m.t,m.t+m.dur)) w*=CFG.HOLD_BED_FACTOR;   // 敷譜面＝ホールド割引
+          holdDurSum+=m.dur;
+        }
+        // タップと同時/直後のワイプ・ホールド（同じ手）→ 減点
+        if(m.type==='wipe'||m.type==='hold'){
+          const ride = hasClick || (lastTapT!=null && (m.t-lastTapT)>=0 && (m.t-lastTapT)<=CFG.TAP_RIDE_WIN_MS/1000);
+          if(ride) w*=CFG.TAP_RIDE_FACTOR;
+        }
+        // 微縦連: 同レーン連続3打目以降を加点
+        const lr=laneRun[m.lane];
+        const rlen=(lr && (m.t-lr.t)<=CFG.MICRO_JACK_WIN_MS/1000)?lr.len+1:1;
+        if(rlen>=3) w*=CFG.JACK_LONG_FACTOR;
+        laneRun[m.lane]={t:m.t,len:rlen};
+        // 拘束配置: 長いホールドを押しながら同手別レーンを取る
+        if(heldSameHandOtherLane(m.hand,m.lane,m.t)) w*=CFG.CONSTRAIN_FACTOR;
+        laneLast[m.lane]={type:m.type,tEnd:m.t+(m.dur||0)};
+        sum+=w;
+        const mlw=laneWeight(m.lane,CFG);
+        if(mlw>repLW){repLW=mlw;repFinger=m.finger;}  // 最弱指を代表に
+      }
+      if(hasClick)lastTapT=t0;
+      // 和音割引
+      let chordFactor=1;
+      if(isChord)chordFactor=exact?CFG.CHORD_FACTOR_EXACT:CFG.CHORD_FACTOR_MICRO;
+      const eventWeight=sum*chordFactor;
+
+      // 運指コスト（直前クラスタの代表指→今回代表指）
+      const dt=prevT==null?999:(t0-prevT);
+      let pc=1;
+      if(prevFinger!=null){
+        pc=pairCost(prevFinger,repFinger,CFG);
+        if(prevFinger===repFinger){ // 同指は速いほど重い
+          const fast=Math.max(0,(CFG.JACK_FAST_REF_MS/1000-dt)/(CFG.JACK_FAST_REF_MS/1000));
+          pc=CFG.JACK*(1+CFG.JACK_FAST*Math.min(1,Math.max(0,fast)));
+        }
+      }
+      // 階段補正（片手・高速な単ノーツ列）: 一方向=わずか割引 / 折り返し=中立 / 崩れ順=加点
+      let stairMult=1;
+      if(members.length===1 && prevSize===1 && prevFinger!=null && dt<=CFG.STAIR_WIN_MS/1000){
+        const d=repFinger-prevFinger, ad=Math.abs(d), sg=Math.sign(d);
+        if(ad===1){
+          if(runDir===null){ runDir=sg; runReversed=false; }                 // ラン開始＝中立
+          else if(sg===runDir){ if(!runReversed)stairMult=CFG.STAIR_FACTOR; } // 一方向継続＝割引
+          else { runReversed=true; runDir=sg; }                              // 折り返し＝中立
+        }else if(ad>=2){
+          if(runDir!==null && sg===-runDir && !runReversed){
+            /* 反対端へのリセット（一方向ラン継続）＝中立・方向維持 */
+          }else{
+            stairMult=CFG.STAIR_SCRAMBLE; runDir=null; runReversed=false;     // 崩れ順/広い跳躍＝加点
+          }
+        }else{ runDir=null; runReversed=false; }                             // 同指ジャック等＝ラン切れ
+      } else { runDir=null; runReversed=false; }
+      pc*=stairMult;
+      // リズム難
+      const rhy=rhyAt.get(Math.round(t0*1000))||1;
+      // トリル（検出済みなら運指コストを中立化して二重計上を防ぎ、種別係数を乗算）
+      const tr=trillAt.get(Math.round(t0*1000))||1;
+      const pcEff=(tr>1)?1:pc;
+
+      // strain（密度）
+      if(prevT!=null)S*=Math.exp(-dt/CFG.TAU_DECAY);
+      S+=eventWeight*pcEff*rhy*tr;
+      // 疲労（遅い蓄積＋hold占有）
+      if(prevT!=null)F*=Math.exp(-dt/CFG.TAU_FAT);
+      F+=eventWeight*CFG.FAT_GAIN + holdDurSum*CFG.HOLD_FAT_PER_SEC;
+      const fatMult=1+CFG.FAT_SCALE*F;
+      const eff=S*fatMult;
+      samples.push({t:t0,hand,eff,S,F,fatMult,pc,rhy,stair:stairMult,tr,eventWeight,size:members.length,exact,isChord});
+      prevT=t0;
+      prevFinger2=(members.length===1)?prevFinger:null;
+      prevFinger=repFinger;
+      prevSize=members.length; prevDt=dt;
+      i=j+1;
+    }
+    perHand[hand]=samples;
+  }
+
+  // ---- 左右にまたぐ同時押しの弱い減点 ----
+  const Ls=perHand.L, Rs=perHand.R;
+  for(const a of Ls){
+    for(const b of Rs){
+      const d=Math.abs(a.t-b.t);
+      if(d<=CM){
+        const f=(d<=CE)?CFG.CROSS_FACTOR_EXACT:CFG.CROSS_FACTOR_MICRO;
+        a.eff*=f; b.eff*=f;
+      }
+      if(b.t-a.t>CM)break;
+    }
+  }
+
+  // ---- 集約（ピーク重視の幾何重み）----
+  const all=[...Ls,...Rs];
+  const effSorted=all.map(s=>s.eff).sort((x,y)=>y-x);
+  let acc=0,wsum=0,w=1;
+  for(const e of effSorted){acc+=e*w;wsum+=w;w*=CFG.AGG_DECAY;}
+  const raw=wsum>0?acc/wsum:0;   // 上位strainの加重平均（曲長に非依存）
+
+  // ---- 内訳 ----
+  const peak=all.reduce((m,s)=>s.eff>m.eff?s:m,all[0]);
+  const topN=Math.max(1,Math.round(all.length*0.15));
+  const top=all.slice().sort((a,b)=>b.eff-a.eff).slice(0,topN);
+  const avg=(arr,f)=>arr.reduce((s,x)=>s+f(x),0)/arr.length;
+  const dur=Math.max(...hits.map(h=>h.t+h.dur))-Math.min(...hits.map(h=>h.t));
+  const counts={click:0,hold:0,wipe:0,chord:0};
+  for(const h of hits)counts[h.type]++;
+  for(const s of all)if(s.isChord)counts.chord++;
+
+  return {
+    empty:false, raw,
+    peakTime:peak.t, peakHand:peak.hand, peakEff:peak.eff,
+    LpeakEff:Math.max(0,...Ls.map(s=>s.eff)), RpeakEff:Math.max(0,...Rs.map(s=>s.eff)),
+    avgTopPc:avg(top,s=>s.pc), avgTopFat:avg(top,s=>s.fatMult), avgTopS:avg(top,s=>s.S),
+    avgTopRhy:avg(top,s=>s.rhy), avgTopStair:avg(top,s=>s.stair), avgTopTrill:avg(top,s=>s.tr),
+    trillNotes:all.filter(s=>s.tr>1).length,
+    nps:hits.length/Math.max(0.001,dur),
+    durSec:dur, hitCount:hits.length, counts, traceCount, excludedGhost,
+    seriesL:Ls, seriesR:Rs,
+  };
+}
+
+function rawToLevel(raw,CFG,anchors){
+  let A=CFG.LV_A,B=CFG.LV_B;
+  if(anchors && anchors.length===2){
+    const [[r1,l1],[r2,l2]]=anchors;
+    if(r1>0&&r2>0&&r1!==r2&&l1>0&&l2>0){
+      B=Math.log(l2/l1)/Math.log(r2/r1);
+      A=l1/Math.pow(r1,B);
+    }
+  }
+  let lv=A*Math.pow(Math.max(0,raw),B);
+  lv=Math.max(1,Math.min(CFG.LV_MAX,lv));
+  return Math.round(lv*10)/10;
+}
+
+return { analyze, rawToLevel, FALLBACK: DEFAULTS };
+})();
+</script>
+<script>
+/* ===== 難易度概算 UI 配線（簡易版・パラメータ調整UIなし） ===== */
+(function(){
+  "use strict";
+  let CFG = Object.assign({}, DiffCalc.FALLBACK);
+  function setSrc(txt){ const e=document.getElementById('diffParamSrc'); if(e)e.textContent=txt; }
+  // 外部JSONを読込（失敗時はフォールバック）
+  try{
+    fetch('difficulty-params.json',{cache:'no-store'})
+      .then(r=>r.ok?r.json():Promise.reject(new Error('HTTP '+r.status)))
+      .then(j=>{ if(j&&typeof j==='object'){ let n=0; for(const k in DiffCalc.FALLBACK){ if(j[k]!=null&&isFinite(+j[k])){ CFG[k]=+j[k]; n++; } } setSrc('difficulty-params.json を適用（'+n+'項目）'); } else setSrc('内蔵の既定値を使用'); })
+      .catch(()=>setSrc('内蔵の既定値を使用（difficulty-params.json 未読込）'));
+  }catch(e){ setSrc('内蔵の既定値を使用'); }
+
+  const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  const f=(x,d)=>Number(x).toFixed(d);
+  const mmss=t=>{const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+f(s,1);};
+
+  function run(){
+    const out=document.getElementById('diffOut'); if(!out)return;
+    let r;
+    try{ r=DiffCalc.analyze(exportChart(chart), CFG); }
+    catch(e){ out.innerHTML='<span style="color:#ff8f8f">解析エラー: '+esc(e.message)+'</span>'; return; }
+    if(r.empty){ out.innerHTML='対象ノーツ（click/hold/wipe）がありません。<br><span class="dim">trace='+r.traceCount+' / ghost除外='+r.excludedGhost+'</span>'; return; }
+    const lv=DiffCalc.rawToLevel(r.raw,CFG,null);
+    const c=r.counts;
+    out.innerHTML=
+      '<div style="font-size:30px;font-weight:800;color:#eaf2ff;margin:2px 0">Lv '+f(lv,1)+'<span style="font-size:12px;color:#73839c"> / '+f(CFG.LV_MAX,1)+'</span></div>'+
+      '<div class="dim" style="font-size:11px;margin-bottom:6px">raw = '+f(r.raw,3)+'</div>'+
+      '<table style="width:100%;border-collapse:collapse;font-size:11px">'+
+      row('最難所', mmss(r.peakTime)+'（'+r.peakHand+'手 / eff '+f(r.peakEff,2)+'）')+
+      row('左右ピーク', 'L '+f(r.LpeakEff,2)+' ／ R '+f(r.RpeakEff,2))+
+      row('密度(上位平均S)', f(r.avgTopS,2))+
+      row('運指 / リズム / 階段', '×'+f(r.avgTopPc,3)+' / ×'+f(r.avgTopRhy,3)+' / ×'+f(r.avgTopStair,3))+
+      row('トリル / 疲労', '×'+f(r.avgTopTrill,3)+'（'+r.trillNotes+'音） / ×'+f(r.avgTopFat,3))+
+      row('平均密度', f(r.nps,2)+' notes/s')+
+      row('構成', 'tap '+c.click+' / hold '+c.hold+' / wipe '+c.wipe+' / 和音 '+c.chord)+
+      row('対象計 / 長さ', r.hitCount+' / '+mmss(r.durSec))+
+      row('trace(対象外) / ghost除外', r.traceCount+' / '+r.excludedGhost)+
+      '</table>';
+  }
+  function row(k,v){ return '<tr><td style="color:#73839c;padding:3px 6px;border-bottom:1px solid #1a2436">'+esc(k)+'</td><td style="text-align:right;color:#eaf2ff;padding:3px 6px;border-bottom:1px solid #1a2436;font-variant-numeric:tabular-nums">'+v+'</td></tr>'; }
+
+  const btn=document.getElementById('diffRun'); if(btn) btn.addEventListener('click',run);
+  // 「難易度」タブを開いたときに自動で一度計算
+  for(const b of document.querySelectorAll('#tabbar .tab[data-tab="diff"]')) b.addEventListener('click',()=>setTimeout(run,0));
+})();
+</script>
+
 </body>
 </html>
