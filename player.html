@@ -2773,6 +2773,8 @@ let failing=false,failStart=0;        // ゲージ0失敗 → 暗転 → リザ�
 const FAIL_DELAY=850;                 // 暗転してからリザルト遷移までのミリ秒
 const LEAD_IN=1.0;            // 曲開始前の助走(秒)
 let paused=false,pauseSong=0;
+let pauseCd=0;   // ポーズ/再開の連打防止クールダウン(ms)
+const PAUSE_CD=350;
 let pendingChart=null,pendingAudioRaw=null,pendingSongTitle=null,pendingSkin=null,pendingPlayBg=null;
 let pendingJacket=null,pendingArtist='',pendingCharter='',pendingTapSound=null;
 // sounds.json のデフォルトタップ音を click 判定音に適用(スキンが指定していれば優先)
@@ -3181,12 +3183,14 @@ function reSync(songT){
 }
 function pauseGame(){
   if(paused||!started||resultsShown)return;
+  const now=performance.now(); if(now-pauseCd<PAUSE_CD)return; pauseCd=now;   // 連打防止
   paused=true; pauseSong=Clock.t; Clock.stopBuffer(); Clock.running=false;
   if(judge)judge.paused=true;
   document.getElementById('pausemenu').style.display='flex';
 }
 function resumeGame(){
   if(!paused)return;
+  const now=performance.now(); if(now-pauseCd<PAUSE_CD)return; pauseCd=now;   // 連打防止(再開直後の即ポーズも抑止)
   paused=false; document.getElementById('pausemenu').style.display='none';
   if(judge)judge.paused=false; reSync(pauseSong);
 }
