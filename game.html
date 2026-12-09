@@ -624,6 +624,13 @@ const DIFFS=[
 const DIFF_KEYS=['Easy','Hard','Master','Arcana'];    // データ/スコアの走査用(全難易度)
 let activeDiff='Master';
 function diffColor(k){return (DIFFS.find(d=>d.key===k)||DIFFS[2]).color;}
+// レベル表示: .0〜.5 は切り捨て / .6〜.9 は切り捨て+"+"（例 10.4→"10", 10.7→"10+"）。数値以外('-','?'等)はそのまま
+function lvDisp(v){
+  const n=Number(v);
+  if(v==null||v===''||!isFinite(n))return (v==null?'-':String(v));
+  const r=Math.round(n*10)/10, base=Math.floor(r+1e-9), f=Math.round((r-base)*10);
+  return f>=6?(base+'+'):String(base);
+}
 function applyTheme(){const c=diffColor(activeDiff);
   document.documentElement.style.setProperty('--acc',c);
   document.documentElement.style.setProperty('--acc-dim',c+'26');}
@@ -636,7 +643,7 @@ function arcanaSelectable(song){ return arcanaExists(song) && arcanaUnlocked(son
 // その曲で表示すべき難易度スロット(Arcana譜面がある曲は[?]でも枠を出す)
 function visibleDiffs(song){ return DIFFS.filter(df=>df.key!=='Arcana' || arcanaExists(song)); }
 // activeDiffがArcanaなのに選択不可(未解禁)なら Master に戻す
-function ensureDiffValid(){ const s=songById(selId); if(activeDiff==='Arcana' && !arcanaSelectable(s)) activeDiff='Master'; }
+function ensureDiffValid(){ const s=songById(selId); if(activeDiff==='Arcana' && !arcanaSelectable(s)){ activeDiff='Master'; applyTheme(); } }
 // Arcana解禁率(曲ごと)。通常モードのMaster成績で加算し、100%で解禁。
 //  加算量: S≥990,000 → +100% / A+≥970,000 → +20% / それ未満 → +5% / Fail → +0%(失敗での最速解禁を防止)
 //  体力ゲージ有効(Lv1..5)でFailせず完走した場合、解禁値に +[5,10,15,20,25]% ボーナス
@@ -1061,7 +1068,7 @@ function _unlockOverlay(){ let bg=document.getElementById('unlockPop');
 function _diffBadges(song,diffs){
   const order={Easy:0,Hard:1,Master:2,Arcana:3};
   return diffs.slice().sort((a,b)=>(order[a]??9)-(order[b]??9)).map(k=>{
-    const d=song&&song.diffs&&song.diffs[k]; const lv=(d&&d.level!=null)?d.level:'?';
+    const d=song&&song.diffs&&song.diffs[k]; const lv=(d&&d.level!=null)?lvDisp(d.level):'?';
     return `<span class="ulv" style="color:${diffColor(k)};border-color:${diffColor(k)}">${lv}</span>`; }).join('');
 }
 // アイテム獲得(通貨/各種晶石/チケット)をポップアップキューへ。_unlockReady 後のみ。
@@ -1513,7 +1520,7 @@ function renderEventList(ev, bares, isCh){
     }else{
       const rank=(d&&d.best)?d.best.rank:'-', score=(d&&d.best)?d.best.score:0;
       const badge=(loop&&isCh)?' <span style="color:#ffb14e;font-size:11px">[挑戦]</span>':'';
-      row.innerHTML=`<div class="lv">${d?d.level:'-'}</div>`+
+      row.innerHTML=`<div class="lv">${d?lvDisp(d.level):'-'}</div>`+
         `<div><div class="ti">${esc(songTitle(s,epDiff))}${badge}</div><div class="ar">${esc(songArtist(s,epDiff))}</div></div>`+
         `<div class="sc"><span class="rk" style="color:${rankColor(rank)}">${rank==='-'?'':rank}</span><span class="num">${score.toLocaleString('en-US')}</span></div>`;
     }
@@ -1531,7 +1538,7 @@ function renderEventSide(ev, isCh){
     if(df.key==='Arcana' && s && arcanaExists(s) && !arcanaUnlocked(s.id)){
       return `<button class="difftab arclocked" style="--tc:${df.color}"><div class="dl">ARCANA</div><div class="dn">?</div><div class="arctip">解禁率 <b>${arcanaRate(s.id)}%</b></div></button>`;
     }
-    return `<button class="difftab${df.key===epDiff?' act':''}${dd?'':' dim'}" data-d="${df.key}" style="--tc:${df.color}"><div class="dl">${df.label}</div><div class="dn">${dd?dd.level:'-'}</div></button>`;
+    return `<button class="difftab${df.key===epDiff?' act':''}${dd?'':' dim'}" data-d="${df.key}" style="--tc:${df.color}"><div class="dl">${df.label}</div><div class="dn">${dd?lvDisp(dd.level):'-'}</div></button>`;
   }).join('');
   const d=s?s.diffs[epDiff]:null;
   const loop=eventIsLoop(ev);
@@ -1544,7 +1551,7 @@ function renderEventSide(ev, isCh){
   const btn = isCh ? (loop?'挑戦▶':'解禁▶') : '▶';
   box.innerHTML=
     `<div class="difftabs-h">${tabs}</div>`+
-    `<div class="props"><div class="scoreline"><span class="badge">${d?d.level:'-'}</span>`+
+    `<div class="props"><div class="scoreline"><span class="badge">${d?lvDisp(d.level):'-'}</span>`+
       `<span class="bigscore">${d&&d.best?`<span style="color:${rankColor(d.best.rank)};font-weight:800">${d.best.rank}</span> ${d.best.score.toLocaleString('en-US')}`:'<span class="muted">未記録</span>'}</span></div>`+
       `<div class="ptitle">${s?esc(songTitle(s,epDiff)):'—'}</div>${note}`+
       `<div class="startrow"><div class="grow"></div><button class="startbtn" id="epStart" title="${isCh?chName:'プレイ'}"${playable?'':' disabled style="opacity:.4"'}>${btn}</button></div></div>`;
@@ -1744,7 +1751,7 @@ function shopCard(e){
   // ショップでは Arcana のレベルは[?]でマスク(存在は示すが実態は伏せる)
   const levelsHtml = info.levels
     ? '<div class="lv">'+DIFFS.map(df=>{const d=info.levels[df.key]; if(!d)return '';
-        const txt=(df.key==='Arcana')?'?':d.level;
+        const txt=(df.key==='Arcana')?'?':lvDisp(d.level);
         return `<span style="color:${df.color}">${txt}</span>`;}).join('')+'</div>'
     : '';
   const imgHtml = info.hasImg
@@ -1909,7 +1916,8 @@ function renderList(){
     const scHtml = locked
       ? `<span class="num" style="color:var(--muted)">🔒 ${curHTML(unlockCost(s,activeDiff))}</span>`
       : `<span class="rk" style="color:${rankColor(rank)}">${rank==='-'?'':rank}</span><span class="num">${score.toLocaleString('en-US')}</span>`;
-    row.innerHTML=`<div class="lv">${d?d.level:'-'}</div>`+
+    const lvText = d ? ((activeDiff==='Arcana' && !arcanaUnlocked(s.id)) ? '？' : lvDisp(d.level)) : '-';
+    row.innerHTML=`<div class="lv">${lvText}</div>`+
       `<div><div class="ti">${esc(songTitle(s,activeDiff))}</div><div class="ar">${esc(songArtist(s,activeDiff))}</div></div>`+
       `<div class="sc">${scHtml}</div>`;
     row.onclick=()=>{ selId=s.id; startPreview(s); renderSide(); renderList(); };
@@ -1948,7 +1956,7 @@ function renderTabs(){
     }
     el.className='difftab'+(df.key===activeDiff?' act':'')+(d?'':' dim');
     el.style.setProperty('--tc',df.color);
-    el.innerHTML=`<div class="dl">${df.label}</div><div class="dn">${d?d.level:'-'}</div>`;
+    el.innerHTML=`<div class="dl">${df.label}</div><div class="dn">${d?lvDisp(d.level):'-'}</div>`;
     el.onclick=()=>{ activeDiff=df.key; applyTheme(); renderAll(); };
     wrap.appendChild(el);
   }
@@ -1957,7 +1965,7 @@ function renderSide(){
   const s=songById(selId); const d=activeData(s);
   const locked=!!(d && d.unlock && !isDiffUnlocked(s,activeDiff));
   renderTabs();
-  document.getElementById('pBadge').textContent=d?d.level:'-';
+  document.getElementById('pBadge').textContent=d?lvDisp(d.level):'-';
   const rank=(d&&d.best)?d.best.rank:'-', score=(d&&d.best)?d.best.score:0;
   document.getElementById('pScore').innerHTML = !d
     ? '<span class="muted">この難易度の譜面なし</span>'
