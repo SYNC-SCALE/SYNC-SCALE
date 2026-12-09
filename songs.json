@@ -12,7 +12,7 @@
       "diffs": {
         "Hard":   { "level": 7,  "chart": "Maelstrom_h.json" },
         "Master": { "level": 12,  "chart": "Maelstrom_m.json", "unlock": { "cost": 400 } },
-        "Arcana": { "level": 15, "chart": "Maelstrom_a.json" }
+        "Arcana": { "level": 15, "chart": "Maelstrom_a.json", "charter": "Raging-TORRENT" }
       }
     },
     {
@@ -27,7 +27,7 @@
         "Easy":   { "level": 4,  "chart": "Abyssal turbine_e.json" },
         "Hard":   { "level": 6,  "chart": "Abyssal turbine_h.json" },
         "Master": { "level": 12, "chart": "Abyssal turbine_m.json", "unlock": { "cost": 400 } },
-        "Arcana": { "level": 15, "chart": "Abyssal turbine_a.json" }
+        "Arcana": { "level": 15, "chart": "Abyssal turbine_a.json", "charter": "Raging-TORRENT" }
       }
     },
     {
@@ -42,6 +42,21 @@
         "Easy":   { "level": 2,  "chart": "幽都第七遊興区_e.json" },
         "Hard":   { "level": 5,  "chart": "幽都第七遊興区_h.json" },
         "Master": { "level": 8, "chart": "幽都第七遊興区_m.json", "unlock": { "cost": 200 } }
+      }
+    },
+    {
+      "id": "song0005",
+      "title": "Dimension-Böse-",
+      "artist": "にびりぅ×ナイト",
+      "charter": "Nibiryu",
+      "source": "shop",
+      "audio": "Dimension-Böse-.ogg",
+      "jacket": "Dimension-Böse-.png",
+      "diffs": {
+        "Easy":   { "level": 4,  "chart": "Dimension-Böse-_e.json" },
+        "Hard":   { "level": 8,  "chart": "Dimension-Böse-_h.json" },
+        "Master": { "level": 13, "chart": "Dimension-Böse-_m.json", "unlock": { "cost": 300 } },
+        "Arcana": { "level": 15, "chart": "Dimension-Böse-_a.json", "charter": "Raging-TORRENT" }
       }
     },
     {
@@ -223,9 +238,24 @@
       "audio": "Chronomia.ogg",
       "jacket": "Chronomia.png",
       "diffs": {
-        "Easy":   { "level": 4, "chart": "Chronomia_e.json" },
+        "Easy":   { "level": 2, "chart": "Chronomia_e.json" },
         "Hard":   { "level": 7, "chart": "Chronomia_h.json" },
         "Master": { "level": 11, "chart": "Chronomia_m.json", "unlock": { "cost": 300 } }
+      }
+    },
+    {
+      "id": "song2007",
+      "title": "Renatus",
+      "artist": "Soleily",
+      "charter": "InfernoSK",
+      "source": "shop",
+      "audio": "Renatus.mp3",
+      "jacket": "Renatus_jacket.png",
+      "diffs": {
+        "Easy":   { "level": 2, "chart": "Renatus_e.json" },
+        "Hard":   { "level": 5, "chart": "Renatus_h.json" },
+        "Master": { "level": 12, "chart": "Renatus_m.json", "unlock": { "cost": 400 } },
+        "Arcana": { "level": 15, "chart": "Renatus_a.json", "charter": "Re:REVIVISCENTIA" }
       }
     },
     {
@@ -252,7 +282,7 @@
       "jacket": "Ever Predation.png",
       "diffs": {
         "Easy":   { "level": 3, "chart": "Ever Predation_e.json" },
-        "Hard":   { "level": 6, "chart": "Ever Predation_h.json" },
+        "Hard":   { "level": 7, "chart": "Ever Predation_h.json" },
         "Master": { "level": 11, "chart": "Ever Predation_m.json", "unlock": { "cost": 300 } }
       }
     },
