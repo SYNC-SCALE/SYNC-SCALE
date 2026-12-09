@@ -799,6 +799,22 @@ function getTickets(){return itemCount('diffTicket');}
 function addTickets(n){return addItem('diffTicket',n);}
 function getEventTickets(){return itemCount('eventTicket');}
 function addEventTickets(n){return addItem('eventTicket',n);}
+/* ===== ログインボーナス(毎日イベントチケット1枚) ===== */
+// 端末ローカル日付 YYYY-MM-DD(UTCズレを避けるためローカル要素で生成)。
+function todayStr(){ const d=new Date(), z=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()); }
+// 記録日より今日が新しければ イベントチケット1枚付与(上限無視)＋記録日更新＋取得演出。初回起動も付与。
+// 端末日付を進めれば増殖可能(ローカル保存のため許容仕様)。
+function claimLoginBonus(){
+  const today=todayStr();
+  const last=(loadProfile().lastBonusDate)||'';
+  if(today>last){
+    addEventTickets(1);
+    { const p=loadProfile(); p.lastBonusDate=today; saveProfile(p); }   // 付与後に読み直して保存(上書き防止)
+    enqueueItem('eventTicket',1,'本日のログインボーナス');   // 取得ポップアップ(見出し差し替え)
+    return true;
+  }
+  return false;
+}
 // アイテム/通貨の定義。label=名称, note=ツールチップ, img=images.json の id(アイコン画像)。
 // currency は通貨(専用フィールド)だが表示上は同じ仕組みで扱う。
 const ITEMS={
@@ -1049,9 +1065,9 @@ function _diffBadges(song,diffs){
     return `<span class="ulv" style="color:${diffColor(k)};border-color:${diffColor(k)}">${lv}</span>`; }).join('');
 }
 // アイテム獲得(通貨/各種晶石/チケット)をポップアップキューへ。_unlockReady 後のみ。
-function enqueueItem(itemKey, amount){
+function enqueueItem(itemKey, amount, head){
   if(!_unlockReady)return; if(!ITEMS[itemKey])return;
-  _unlockQueue.push({kind:'item', itemKey, amount:+amount||0});
+  _unlockQueue.push({kind:'item', itemKey, amount:+amount||0, head:head||null});
   if(!_unlockShowing)_showNextUnlock();
 }
 function _showNextUnlock(){
@@ -1062,7 +1078,7 @@ function _showNextUnlock(){
   if(item.kind==='item'){
     const it=ITEMS[item.itemKey];
     bg.innerHTML=`<div class="ulcard in" id="ulCard">`+
-      `<div class="ulhead">アイテム獲得</div>`+
+      `<div class="ulhead">${esc(item.head||'アイテム獲得')}</div>`+
       `<div class="ulitem">${itemIcon(item.itemKey,96)}</div>`+
       `<div class="ultitle">${esc(it.label)}</div>`+
       `<div class="ulbadges"><span class="ulamt">×${(+item.amount||0).toLocaleString('en-US')}</span></div>`+
@@ -1173,6 +1189,7 @@ async function initSongs(){
   if(!songById(selId))selId=songs.length?songs[0].id:null;
   if(current==='select')renderAll();
   _unlockReady=true;   // ブート完了後の解禁から演出を出す
+  claimLoginBonus();   // ログインボーナス(日付が更新されていればイベントチケット1枚)
 }
 // コンテンツDB(読み取り専用。id参照でつながる拡張可能なJSON群)
 const CONTENT={shop:[],partners:[],skills:[],noteskins:[],images:[],events:[],packs:[],sounds:{},credits:{},partnerCfg:{cost:3000,maxLevel:20,slotUnlocks:[1]}};
@@ -1746,6 +1763,13 @@ function shopCard(e){
   else if(e.reward.type==='pack'){ const pk=packById(e.reward.id);
     if(pk && pk.songs) tipText='【収録曲】\n'+pk.songs.map(sid=>{ const so=songById('b:'+sid);
       return so?(songTitle(so,'Master')+'／'+(songArtist(so,'Master')||'')):('？？？（'+sid+'）'); }).join('\n'); }
+  else if(e.reward.type==='partner'){ const pm=partnerMetaById(e.reward.id);
+    if(pm){ const parts=[];
+      const uid=partnerUniqueSkillId(pm), um=uid&&skillById(uid);
+      if(um) parts.push('【固有スキル】\n'+um.name+(um.desc?('\n'+um.desc):'')+'\n'+skillStatsText(um,5)+(um.mod?(' ／ 効果: '+modLabel(um.mod)):''));
+      const rews=(pm.levelRewards||[]).slice().sort((a,b)=>(+a.level||0)-(+b.level||0)).map(rw=>'Lv'+rw.level+': '+rewardName(rw));
+      if(rews.length) parts.push('【レベル報酬】\n'+rews.join('\n'));
+      tipText=parts.join('\n\n'); } }
   if(tipText){
     card.classList.add('has-tip');
     card.addEventListener('mouseenter',()=>showTip(tipText,card));
