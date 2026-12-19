@@ -1,0 +1,62 @@
+{
+  "formatVersion": 1,
+  "_note": "レベル上昇幅・コストは一律固定(levelStep)。最大20。stats はキーLvのみ書けば線形補間。slotUnlocks はスキル枠が増えるレベル。",
+  "levelStep": {"base":200,  "cost": 100, "maxLevel": 20 },
+  "slotUnlocks": [1, 5, 15],
+  "partners": [
+    {
+      "id": "partner00",
+      "name": "ミュー",
+      "unique": "skill_myu",
+      "chara": "ミュー_chara.png",
+      "icon": "ミュー_icon.png",
+      "bg": "ミュー_bg.png",
+      "stats": [
+        { "level": 1,  "curAdd": 0,   "curMul": 0.00, "ticketAdd": 0.00 },
+        { "level": 20, "curAdd": 20, "curMul": 0.50, "ticketAdd": 0.00 }
+      ],
+      "levelRewards": [
+        { "level": 3, "type": "diffTicket",  "id": null },
+        { "level": 5, "type": "noteskin",        "id": "skin00_white" },
+        { "level": 10, "type": "noteskin",       "id": "skin00_bluered" },
+        { "level": 15, "type": "arcanaShard", "id": 1}
+      ]
+    },
+    {
+      "id": "partner01",
+      "name": "タルカン",
+      "unique": "skill_tarukan",
+      "chara": "タルカン_chara.png",
+      "icon": "タルカン_icon.png",
+      "bg": "タルカン_bg.png",
+      "stats": [
+        { "level": 1,  "curAdd": 0,   "curMul": 0.00, "ticketAdd": 0.00 },
+        { "level": 20, "curAdd": 10, "curMul": 0.50, "ticketAdd": 0.20 }
+      ],
+      "levelRewards": [
+        { "level": 3, "type": "diffTicket",  "id": null },
+        { "level": 5, "type": "song",        "id": "song0003" },
+        { "level": 10, "type": "noteskin",       "id": "skin01_blue" },
+        { "level": 15, "type": "arcanaShard", "id": 1}
+      ]
+    },
+    {
+      "id": "partner02",
+      "name": "シロハ",
+      "unique": "skill_shiroha",
+      "chara": "シロハ_chara.png",
+      "icon": "シロハ_icon.png",
+      "bg": "シロハ_bg.png",
+      "stats": [
+        { "level": 1,  "curAdd": 0,   "curMul": 0.00, "ticketAdd": 0.00 },
+        { "level": 20, "curAdd": 10, "curMul": 0.50, "ticketAdd": 0.20 }
+      ],
+      "levelRewards": [
+        { "level": 3, "type": "diffTicket",  "id": null },
+        { "level": 5, "type": "song",        "id": "song4002" },
+        { "level": 10, "type": "noteskin",       "id": "skin01_White" },
+        { "level": 15, "type": "arcanaShard", "id": 1}
+      ]
+    }
+  ]
+}

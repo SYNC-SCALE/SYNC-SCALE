@@ -1,0 +1,318 @@
+{
+  "formatVersion": 1,
+  "songs": [
+    {
+      "id": "song0002",
+      "title": "Maelstrom",
+      "artist": "Nibiryu",
+      "charter": "Nibiryu",
+      "source": "shop",
+      "audio": "Maelstrom.ogg",
+      "jacket": "Maelstrom_jacket.png",
+      "diffs": {
+        "Hard":   { "level": 7,  "chart": "Maelstrom_h.json" },
+        "Master": { "level": 12,  "chart": "Maelstrom_m.json", "unlock": { "cost": 400 } },
+        "Arcana": { "level": 15, "chart": "Maelstrom_a.json", "charter": "Raging-TORRENT" }
+      }
+    },
+    {
+      "id": "song0003",
+      "title": "Abyssal turbine",
+      "artist": "Nibiryu",
+      "charter": "Nibiryu",
+      "source": "partner",
+      "audio": "Abyssal turbine.ogg",
+      "jacket": "Abyssal turbine_jacket.png",
+      "diffs": {
+        "Easy":   { "level": 4,  "chart": "Abyssal turbine_e.json" },
+        "Hard":   { "level": 6,  "chart": "Abyssal turbine_h.json" },
+        "Master": { "level": 12, "chart": "Abyssal turbine_m.json", "unlock": { "cost": 400 } },
+        "Arcana": { "level": 15, "chart": "Abyssal turbine_a.json", "charter": "Raging-TORRENT" }
+      }
+    },
+    {
+      "id": "song0004",
+      "title": "幽都第七遊興区",
+      "artist": "Nibiryu",
+      "charter": "Nibiryu",
+      "source": "free",
+      "audio": "幽都第七遊興区.ogg",
+      "jacket": "幽都第七遊興区_jacket.png",
+      "diffs": {
+        "Easy":   { "level": 2,  "chart": "幽都第七遊興区_e.json" },
+        "Hard":   { "level": 5,  "chart": "幽都第七遊興区_h.json" },
+        "Master": { "level": 8, "chart": "幽都第七遊興区_m.json", "unlock": { "cost": 200 } }
+      }
+    },
+    {
+      "id": "song0005",
+      "title": "Dimension-Böse-",
+      "artist": "にびりぅ×ナイト",
+      "charter": "Nibiryu",
+      "source": "shop",
+      "audio": "Dimension-Böse-.ogg",
+      "jacket": "Dimension-Böse-.png",
+      "diffs": {
+        "Easy":   { "level": 4,  "chart": "Dimension-Böse-_e.json" },
+        "Hard":   { "level": 8,  "chart": "Dimension-Böse-_h.json" },
+        "Master": { "level": 13, "chart": "Dimension-Böse-_m.json", "unlock": { "cost": 300 } },
+        "Arcana": { "level": 15, "chart": "Dimension-Böse-_a.json", "charter": "Raging-TORRENT" }
+      }
+    },
+    {
+      "id": "song0501",
+      "title": "呼春 -春ヲ呼ブ白鶯ノ伝説-",
+      "artist": "⎳-メン",
+      "charter": "Nibiryu",
+      "source": "free",
+      "audio": "呼春 -春ヲ呼ブ白鶯ノ伝説-.ogg",
+      "jacket": "呼春 -春ヲ呼ブ白鶯ノ伝説-.png",
+      "diffs": {
+        "Easy":   { "level": 2, "chart": "呼春 -春ヲ呼ブ白鶯ノ伝説-_e.json" },
+        "Hard":   { "level": 5,  "chart": "呼春 -春ヲ呼ブ白鶯ノ伝説-_h.json" },
+        "Master": { "level": 9, "chart": "呼春 -春ヲ呼ブ白鶯ノ伝説-_m.json", "unlock": { "cost": 200 } }
+      }
+    },
+    {
+      "id": "song1001",
+      "title": "シャイニングスター",
+      "artist": "魔王魂",
+      "charter": "やくるとちゃん",
+      "source": "free",
+      "audio": "シャイニングスター.ogg",
+      "jacket": "シャイニングスター_jacket.png",
+      "diffs": {
+        "Easy":   { "level": 2, "chart": "シャイニングスター_e.json" },
+        "Hard":   { "level": 5, "chart": "シャイニングスター_h.json" },
+        "Master": { "level": 8, "chart": "シャイニングスター_m.json", "unlock": { "cost": 300 } },
+        "Arcana": { "level": 10, "chart": "シャイニングスター_a.json" }
+      }
+    },
+    {
+      "id": "song1002",
+      "title": "Crystal brilliance",
+      "artist": "Tak_mfk",
+      "charter": "Nibiryu",
+      "source": "free",
+      "audio": "Crystal brilliance.ogg",
+      "jacket": "Crystal brilliance.png",
+      "diffs": {
+        "Easy":   { "level": 3, "chart": "Crystal brilliance_e.json" },
+        "Hard":   { "level": 6, "chart": "Crystal brilliance_h.json" },
+        "Master": { "level": 11, "chart": "Crystal brilliance_m.json", "unlock": { "cost": 300 } }
+      }
+    },
+    {
+      "id": "song1003",
+      "title": "Relative brilliance",
+      "artist": "Tak_mfk",
+      "charter": "Nibiryu",
+      "source": "event",
+      "audio": "Relative brilliance.ogg",
+      "jacket": "Relative brilliance.png",
+      "diffs": {
+        "Easy":   { "level": 4, "chart": "Relative brilliance_e.json" },
+        "Hard":   { "level": 6, "chart": "Relative brilliance_h.json" },
+        "Master": { "level": 12, "chart": "Relative brilliance_m.json", "unlock": { "cost": 300 } }
+      }
+    },
+    {
+      "id": "song1004",
+      "title": "動き出す歯車",
+      "artist": "Tak_mfk",
+      "charter": "Nibiryu",
+      "source": "free",
+      "audio": "動き出す歯車.ogg",
+      "jacket": "動き出す歯車.png",
+      "diffs": {
+        "Easy":   { "level": 3, "chart": "動き出す歯車_e.json" },
+        "Hard":   { "level": 6, "chart": "動き出す歯車_h.json" },
+        "Master": { "level": 12, "chart": "動き出す歯車_m.json", "unlock": { "cost": 300 } }
+      }
+    },
+    {
+      "id": "song1005",
+      "title": "The Milky Way",
+      "artist": "魔王魂",
+      "charter": "Nibiryu",
+      "source": "free",
+      "audio": "The Milky Way.ogg",
+      "jacket": "The Milky Way.png",
+      "diffs": {
+        "Easy":   { "level": 2, "chart": "The Milky Way_e.json" },
+        "Hard":   { "level": 5, "chart": "The Milky Way_h.json" },
+        "Master": { "level": 9, "chart": "The Milky Way_m.json", "unlock": { "cost": 300 } },
+        "Arcana": { "level": 10, "chart": "The Milky Way_a.json" }
+      }
+    },
+    {
+      "id": "song1006",
+      "title": "ハルジオン",
+      "artist": "魔王魂",
+      "charter": "やくるとちゃん",
+      "source": "free",
+      "audio": "ハルジオン.ogg",
+      "jacket": "ハルジオン.png",
+      "diffs": {
+        "Easy":   { "level": 1, "chart": "ハルジオン_e.json" },
+        "Hard":   { "level": 4, "chart": "ハルジオン_h.json" },
+        "Master": { "level": 9, "chart": "ハルジオン_m.json", "unlock": { "cost": 200 } }
+      }
+    },
+    {
+      "id": "song2001",
+      "title": "Switch",
+      "artist": "Getty",
+      "charter": "Nibiryu",
+      "source": "free",
+      "audio": "Switch.ogg",
+      "jacket": "Switch_jacket.png",
+      "diffs": {
+        "Easy":   { "level": 2, "chart": "Switch_e.json" },
+        "Hard":   { "level": 6, "chart": "Switch_h.json" },
+        "Master": { "level": 9, "chart": "Switch_m.json", "unlock": { "cost": 200 } }
+      }
+    },
+    {
+      "id": "song2002",
+      "title": "Zephyrs",
+      "artist": "Frums",
+      "charter": "Nibiryu",
+      "source": "free",
+      "audio": "Zephyrs.ogg",
+      "jacket": "Zephyrs_jacket.png",
+      "diffs": {
+        "Easy":   { "level": 4, "chart": "Zephyrs_e.json" },
+        "Hard":   { "level": 7, "chart": "Zephyrs_h.json" },
+        "Master": { "level": 13, "chart": "Zephyrs_m.json", "unlock": { "cost": 300 } }
+      }
+    },
+    {
+      "id": "song2003",
+      "title": "Magik Motion",
+      "artist": "Kankitsu",
+      "charter": "Nibiryu",
+      "source": "free",
+      "audio": "Magik Motion.ogg",
+      "jacket": "Magik Motion_jacket.png",
+      "diffs": {
+        "Easy":   { "level": 3, "chart": "Magik Motion_e.json" },
+        "Hard":   { "level": 5, "chart": "Magik Motion_h.json" },
+        "Master": { "level": 8, "chart": "Magik Motion_m.json", "unlock": { "cost": 200 } }
+      }
+    },
+    {
+      "id": "song2004",
+      "title": "Total Eclipse of the Sun",
+      "artist": "-45",
+      "charter": "Nibiryu",
+      "source": "free",
+      "audio": "Total Eclipse of the Sun.ogg",
+      "jacket": "Total Eclipse of the Sun_jacket.png",
+      "diffs": {
+        "Easy":   { "level": 3, "chart": "Total Eclipse of the Sun_e.json" },
+        "Hard":   { "level": 5, "chart": "Total Eclipse of the Sun_h.json" },
+        "Master": { "level": 10, "chart": "Total Eclipse of the Sun_m.json", "unlock": { "cost": 300 } }
+      }
+    },
+    {
+      "id": "song2005",
+      "title": "G e n g a o z o",
+      "artist": "-45",
+      "charter": "Nibiryu",
+      "source": "free",
+      "audio": "G e n g a o z o.ogg",
+      "jacket": "G e n g a o z o_jacket.png",
+      "diffs": {
+        "Easy":   { "level": 4, "chart": "G e n g a o z o_e.json" },
+        "Hard":   { "level": 6, "chart": "G e n g a o z o_h.json" },
+        "Master": { "level": 11, "chart": "G e n g a o z o_m.json", "unlock": { "cost": 300 } }
+      }
+    },
+    {
+      "id": "song2006",
+      "title": "Chronomia",
+      "artist": "Lime",
+      "charter": "やくるとちゃん",
+      "source": "free",
+      "audio": "Chronomia.ogg",
+      "jacket": "Chronomia.png",
+      "diffs": {
+        "Easy":   { "level": 2, "chart": "Chronomia_e.json" },
+        "Hard":   { "level": 7, "chart": "Chronomia_h.json" },
+        "Master": { "level": 11, "chart": "Chronomia_m.json", "unlock": { "cost": 300 } }
+      }
+    },
+    {
+      "id": "song2007",
+      "title": "Renatus",
+      "artist": "Soleily",
+      "charter": "InfernoSK",
+      "source": "shop",
+      "audio": "Renatus.mp3",
+      "jacket": "Renatus_jacket.png",
+      "diffs": {
+        "Easy":   { "level": 2, "chart": "Renatus_e.json" },
+        "Hard":   { "level": 5, "chart": "Renatus_h.json" },
+        "Master": { "level": 12, "chart": "Renatus_m.json", "unlock": { "cost": 400 } },
+        "Arcana": { "level": 15, "chart": "Renatus_a.json", "charter": "Re:REVIVISCENTIA" }
+      }
+    },
+    {
+      "id": "song3001",
+      "title": "The Millky Way NibiryuRemix",
+      "artist": "Nibiryu(原曲：魔王魂)",
+      "charter": "Nibiryu",
+      "source": "event",
+      "audio": "The Millky Way NibiryuRemix.ogg",
+      "jacket": "The Millky Way NibiryuRemix.png",
+      "diffs": {
+        "Easy":   { "level": 2, "chart": "The Millky Way NibiryuRemix_e.json" },
+        "Hard":   { "level": 6, "chart": "The Millky Way NibiryuRemix_h.json" },
+        "Master": { "level": 12, "chart": "The Millky Way NibiryuRemix_m.json", "unlock": { "cost": 300 } }
+      }
+    },
+    {
+      "id": "song4001",
+      "title": "Ever Predation",
+      "artist": "Nibiryu",
+      "charter": "Nibiryu",
+      "source": "pack",
+      "audio": "Ever Predation.ogg",
+      "jacket": "Ever Predation.png",
+      "diffs": {
+        "Easy":   { "level": 3, "chart": "Ever Predation_e.json" },
+        "Hard":   { "level": 7, "chart": "Ever Predation_h.json" },
+        "Master": { "level": 11, "chart": "Ever Predation_m.json", "unlock": { "cost": 300 } }
+      }
+    },
+    {
+      "id": "song4002",
+      "title": "True 2 You",
+      "artist": "Nibiryu",
+      "charter": "Nibiryu",
+      "source": "pack",
+      "audio": "True 2 You.ogg",
+      "jacket": "True 2 You.png",
+      "diffs": {
+        "Easy":   { "level": 2, "chart": "True 2 You_e.json" },
+        "Hard":   { "level": 5, "chart": "True 2 You_h.json" },
+        "Master": { "level": 10, "chart": "True 2 You_m.json", "unlock": { "cost": 300 } }
+      }
+    },
+    {
+      "id": "song4003",
+      "title": "Object:MALIGNYX",
+      "artist": "Nibiryu",
+      "charter": "Nibiryu",
+      "source": "pack",
+      "audio": "Object;MALIGNYX.ogg",
+      "jacket": "Object;MALIGNYX.png",
+      "diffs": {
+        "Easy":   { "level": 5, "chart": "Object;MALIGNYX_e.json" },
+        "Hard":   { "level": 8, "chart": "Object;MALIGNYX_h.json" },
+        "Master": { "level": 13, "chart": "Object;MALIGNYX_m.json", "unlock": { "cost": 300 } }
+      }
+    }
+  ]
+}

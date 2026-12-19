@@ -1,0 +1,2535 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SYNC/SCALE</title>
+<style>
+  :root{
+    --bg:#0b0e14; --panel:#111621; --panel2:#0e131c; --line:#212a3a; --line2:#2c3648;
+    --ink:#e7ecf4; --muted:#8794a9; --acc:#c060e0; --acc-dim:#3a2447;
+  }
+  *{box-sizing:border-box}
+  /* シャープな四角(角丸なし)で統一 */
+  *{border-radius:0 !important}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;
+    font:15px/1.5 "Segoe UI","Hiragino Sans","Noto Sans JP",system-ui,sans-serif}
+  button{font:inherit;color:inherit;cursor:pointer;background:none;border:none}
+  .screen{position:fixed;inset:0;display:none;flex-direction:column}
+  .screen.on{display:flex}
+  .grow{flex:1}
+  .muted{color:var(--muted)}
+  .small{font-size:12px}
+  .topbar{display:flex;align-items:center;gap:14px;padding:11px 18px;border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,#131926,#0e131c)}
+  .back{width:52px;height:42px;border:1px solid var(--line2);border-radius:9px;background:#161d2b;
+    font-size:20px;display:flex;align-items:center;justify-content:center;color:var(--ink)}
+  .back:hover{background:#1d2637;border-color:var(--acc)}
+  .h-title{font-size:20px;font-weight:700}
+
+  /* ===== ホーム ===== */
+  /* #home は .screen の position:fixed;inset:0 を継承(全画面)。ここで position を上書きしないこと(潰れて真っ黒になる) */
+  #home{background:radial-gradient(1200px 600px at 75% 30%,#16213a 0%,#0b0e14 60%);overflow:hidden}
+  #home .home-bg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:1;z-index:0}
+  #home .hw{position:absolute;inset:0;z-index:1}
+  #home .hero{position:absolute;left:7%;top:36%}
+  /* 菱形メニュー(右下に固定) */
+  #home .dmenu{position:absolute;right:40px;bottom:30px;width:670px;height:560px}
+  #home .dbtn{position:absolute;border:1.5px solid var(--line2);background:rgba(17,24,38,.8);
+    transform:rotate(45deg);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--ink);padding:0;transition:.12s}
+  #home .dbtn:hover:not(.deco){border-color:var(--acc);background:rgba(26,35,54,.8);box-shadow:0 0 18px var(--acc-dim)}
+  #home .dbtn .dl{transform:rotate(-45deg);white-space:nowrap;font-weight:600;font-size:16px}
+  #home .dbtn.deco{background:transparent;cursor:default;pointer-events:none;opacity:.7}
+  #home .hero h1{font-size:76px;margin:0;letter-spacing:3px;
+    background:linear-gradient(90deg,#fff,#9fc0ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  #home .hero .sub{color:var(--muted);letter-spacing:6px;margin-top:6px}
+
+  /* ===== 選曲 ===== */
+  #select .userwrap{display:flex;align-items:center;gap:12px}
+  #select .avatar{width:34px;height:34px;border-radius:50%;background:#2a3550;border:1px solid var(--line2)}
+  #select .rating{color:var(--acc);font-weight:700}
+  .selbody{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 440px;min-height:0}
+  .listcol{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+  .listtools{display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid var(--line);background:var(--panel2)}
+  .search{flex:1;display:flex;align-items:center;gap:8px;background:#0c1119;border:1px solid var(--line2);border-radius:8px;padding:5px 12px}
+  .search input{flex:1;background:none;border:none;color:var(--ink);outline:none;font:inherit}
+  .sortbtn{padding:6px 11px;border:1px solid var(--line2);border-radius:8px;background:#131a27;color:var(--muted);font-size:13px}
+  .sortbtn.on{color:var(--ink);border-color:var(--acc);background:var(--acc-dim)}
+  .listscroll{flex:1;overflow-y:auto;padding:10px 14px}
+  .song{display:grid;grid-template-columns:52px 1fr auto;align-items:center;gap:14px;width:100%;
+    padding:12px 16px;border:1px solid var(--line);border-radius:10px;margin-bottom:9px;background:#101623;position:relative;text-align:left}
+  .song:hover{background:#141c2c}
+  .song.sel{background:#161f31;border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
+  .song.dim{opacity:.4}
+  .song .lv{font-size:24px;font-weight:700;text-align:center;color:var(--acc)}
+  .song.dim .lv{color:var(--muted)}
+  .song .ti{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .song .ar{font-size:12px;color:var(--muted)}
+  .song .sc{text-align:right;white-space:nowrap}
+  .song .sc .rk{font-weight:800;font-size:15px;margin-right:8px}
+  .song .sc .num{font-variant-numeric:tabular-nums;font-size:16px}
+  .addrow{display:flex;align-items:center;justify-content:center;height:44px;border:1px dashed var(--line2);
+    border-radius:10px;color:var(--muted);background:#0d121b;cursor:pointer;font-size:22px}
+  .addrow:hover{border-color:var(--acc);color:var(--ink)}
+  .addform{border:1px solid var(--acc);border-radius:10px;padding:12px;margin-bottom:9px;background:#111726;display:none}
+  .addform.on{display:block}
+  .addform .r{display:flex;gap:8px;align-items:center;margin:6px 0;font-size:13px}
+  .addform .fname{color:var(--muted);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .minib{padding:6px 12px;border:1px solid var(--line2);border-radius:7px;background:#161d2b;color:var(--ink);font-size:13px}
+  .minib:hover{border-color:var(--acc)}
+  .minib.primary{background:var(--acc);border-color:var(--acc);color:#0b0e14;font-weight:700}
+  /* side */
+  .sidecol{display:flex;flex-direction:column;min-height:0;padding:14px}
+  .jacket{position:relative;width:100%;aspect-ratio:1/1;max-height:42vh;border:1px solid var(--line2);border-radius:12px;
+    background:linear-gradient(135deg,#141b28,#0d121b);display:flex;align-items:center;justify-content:center;
+    color:var(--muted);font-size:16px;overflow:hidden;flex:none}
+  .jacket img{width:100%;height:100%;object-fit:cover}
+  .difftabs-h{display:flex;gap:8px;margin:14px 0 4px}
+  .difftab{flex:1;padding:8px 0;border-radius:10px;border:1px solid var(--line2);background:#0e131c;text-align:center}
+  .difftab .dl{font-size:10px;letter-spacing:1px;opacity:.85}
+  .difftab .dn{font-size:22px;font-weight:800;line-height:1}
+  .difftab.dim{opacity:.4}
+  .difftab.act{border-color:var(--tc);background:color-mix(in srgb,var(--tc) 14%,transparent);
+    box-shadow:0 0 0 1px var(--tc) inset}
+  .difftab.act .dn,.difftab.act .dl{color:var(--tc)}
+  /* Arcana未解禁: シアンの[?]・選択不可・ホバーで解禁率 */
+  .difftab.arclocked{position:relative;cursor:default;border-color:var(--tc);border-style:dashed;color:var(--tc)}
+  .difftab.arclocked .dl,.difftab.arclocked .dn{color:var(--tc)}
+  .difftab.arclocked .dn{opacity:.9}
+  .difftab .arctip{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);
+    background:#0b1622;border:1px solid var(--tc);color:#dfe9f5;font-size:11px;font-weight:600;
+    padding:5px 9px;border-radius:6px;white-space:nowrap;display:none;z-index:20;pointer-events:none;
+    box-shadow:0 4px 16px rgba(0,0,0,.5)}
+  .difftab .arctip b{color:var(--tc)}
+  .difftab.arclocked:hover .arctip{display:block}
+  /* 汎用選択モーダル */
+  /* インラインアイテムアイコン(文字サイズの正方形・ベースライン合わせ) */
+  .iic{width:1em;height:1em;object-fit:contain;display:inline-block;vertical-align:-0.15em}
+  .iic.ph{line-height:1;text-align:center;color:var(--acc)}
+  .choicebg{position:fixed;inset:0;z-index:4000;background:rgba(4,7,12,.66);display:none;align-items:center;justify-content:center}
+  /* 解禁演出ポップアップ */
+  .unlockbg{position:fixed;inset:0;z-index:4500;background:rgba(4,7,12,.72);display:none;align-items:center;justify-content:center;cursor:pointer}
+  .ulcard{min-width:300px;max-width:min(92vw,420px);background:linear-gradient(160deg,#121a28,#0b1018);border:1px solid var(--line2,#2a3647);border-radius:14px;padding:22px 20px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+  .ulcard.in{animation:ulpop .32s cubic-bezier(.2,.9,.3,1.25)}
+  @keyframes ulpop{0%{transform:scale(.82);opacity:0}100%{transform:scale(1);opacity:1}}
+  .ulhead{font-size:13px;letter-spacing:3px;color:#ffe082;font-weight:800;margin-bottom:12px}
+  .uljk{width:200px;height:200px;max-width:70vw;object-fit:cover;border-radius:10px;border:1px solid var(--line2,#2a3647);background:#0e1219;display:inline-block}
+  .ultitle{font-size:17px;font-weight:700;margin:12px 0 10px;color:var(--ink,#e8eefc);word-break:break-word}
+  .ulitem{height:96px;display:flex;align-items:center;justify-content:center;margin:4px 0}
+  .ulamt{font-weight:800;font-size:20px;color:var(--ink,#e8eefc)}
+  .ulbadges{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;align-items:center}
+  .ulv{min-width:30px;padding:3px 8px;border:2px solid;border-radius:7px;font-weight:800;font-size:16px;line-height:1.3;background:rgba(255,255,255,.04)}
+  .ulskip{margin-top:16px;padding:7px 16px;background:transparent;color:var(--muted,#8aa0bd);border:1px solid var(--line2,#2a3647);border-radius:7px;cursor:pointer;font-size:12px}
+  .ullist{text-align:left;max-height:82vh;overflow:auto}
+  .ullist .ulhead{text-align:center}
+  .ulrows{display:flex;flex-direction:column;gap:6px;margin:6px 0 2px}
+  .ulrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.06)}
+  .ulname{font-weight:700;color:var(--ink,#e8eefc)}
+  .ulrb{display:flex;gap:6px}
+  .ulrb .ulv{min-width:24px;font-size:13px;padding:2px 6px}
+  .choicebox{background:#111c2e;border:1px solid #3a4d6b;border-radius:10px;padding:20px 22px;max-width:440px;box-shadow:0 10px 40px rgba(0,0,0,.55)}
+  .choicetitle{font-size:14px;font-weight:700;margin-bottom:16px;text-align:center}
+  .choicebtns{display:flex;flex-direction:column;gap:8px}
+  .choicebtns .cta{width:100%;text-align:center}
+  /* クレジット */
+  .credits-body{max-width:720px;margin:0 auto;padding:4px 2px 40px;line-height:1.6}
+  .credits-body .cr-title{font-size:18px;margin:6px 0 14px}
+  .credits-body .cr-sec{font-size:13px;color:var(--acc);border-bottom:1px solid var(--line2);padding-bottom:4px;margin:22px 0 10px;letter-spacing:1px}
+  .credits-body .cr-song{margin:0 0 14px;padding-left:10px;border-left:2px solid var(--line2)}
+  .credits-body .cr-name{font-weight:800;font-size:15px}
+  .credits-body .cr-meta{font-size:12px;color:var(--muted);margin-top:2px}
+  .credits-body .cr-lic{font-size:12px;margin-top:3px}
+  .credits-body .cr-links{font-size:12px;margin-top:3px;display:flex;gap:14px;flex-wrap:wrap}
+  .credits-body .cr-note{font-size:11px;color:var(--muted);margin-top:3px}
+  .credits-body .cr-item{font-size:13px;margin:4px 0}
+  .credits-body .cr-footer{margin-top:28px;font-size:12px;color:var(--muted);text-align:center}
+  .credits-body a{color:var(--acc);text-decoration:underline;word-break:break-all}
+  /* イベント解禁チャレンジ曲(選曲リスト強調) */
+  .song.ev-challenge{border:1px solid #ffb14e;background:color-mix(in srgb,#ffb14e 12%,transparent)}
+  .props{flex:1;display:flex;flex-direction:column;min-height:0}
+  .props .scoreline{display:flex;align-items:baseline;gap:12px;margin-top:8px}
+  .props .badge{color:var(--acc);font-size:26px;font-weight:800;line-height:1}
+  .props .bigscore{font-size:26px;font-weight:700}
+  .props .ptitle{font-size:22px;font-weight:600;margin-top:12px}
+  .props .pmeta{color:var(--muted);font-size:13px;margin-top:3px;white-space:pre-line}
+  .props .startrow{margin-top:auto;display:flex;justify-content:flex-end}
+  .startbtn{width:64px;height:54px;border:1px solid var(--acc);border-radius:12px;background:var(--acc-dim);
+    color:var(--acc);font-size:24px;display:flex;align-items:center;justify-content:center}
+  .startbtn:hover{background:var(--acc);color:#0b0e14}
+
+  /* ===== 設定 / 判定 / クレジット ===== */
+  .panel{flex:1;overflow:auto;padding:6px 40px 40px}
+  .panel h2{font-size:14px;color:var(--acc);letter-spacing:1px;border-bottom:1px solid var(--line);padding-bottom:6px;margin:24px 0 12px}
+  .field{display:grid;grid-template-columns:210px 1fr 210px;gap:16px;align-items:center;margin:10px 0;max-width:820px}
+  .field input[type=range]{width:100%}
+  .field .val{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+  .keys{display:flex;gap:8px;flex-wrap:wrap}
+  .keyb{border:1px solid var(--line2);border-radius:8px;padding:9px 4px;width:66px;text-align:center;background:#131a27}
+  .keyb:hover{border-color:var(--acc)}
+  .cta{border:1px solid var(--line2);border-radius:9px;background:#161d2b;padding:9px 20px;color:var(--ink)}
+  .cta:hover{border-color:var(--acc)}
+  .cta.primary{background:var(--acc);border-color:var(--acc);color:#0b0e14;font-weight:700}
+  .note{color:var(--muted);font-size:13px;margin:6px 0}
+  .center-msg{flex:1;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:18px}
+
+  /* ===== プレイ ===== */
+  #play{background:#000}
+  #play .playbar{display:flex;align-items:center;gap:14px;padding:8px 16px;background:#0a0d13;border-bottom:1px solid var(--line)}
+  #play .pb-diff{font-weight:800;letter-spacing:1px;font-size:13px}
+  #play .pb-title{font-size:16px;font-weight:600}
+  #play iframe{flex:1;border:0;width:100%;background:#000}
+
+  /* ===== ショップ(リワード種別ごとのカード) ===== */
+  .shop-sec h3{font-size:14px;color:var(--muted);border-bottom:1px solid var(--line2);padding-bottom:6px;margin:20px 0 12px}
+  .shop-grid{display:flex;flex-wrap:wrap;gap:12px}
+  .shop-card{width:172px;border:1px solid var(--line2);padding:10px;display:flex;flex-direction:column;gap:6px}
+  .card-img{position:relative;width:100%;aspect-ratio:1/1;background:#0e1219;border:1px solid var(--line2);
+    display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .card-img .ph{color:var(--muted);font-size:12px;text-align:center;padding:6px}
+  .card-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .shop-card .ct{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .shop-card .cs{color:var(--muted);font-size:12px;min-height:1em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .shop-card .lv{display:flex;gap:10px;font-weight:800;font-size:13px}
+  .shop-card .buy{margin-top:auto}
+  .shop-card .buy button{width:100%}
+  .shop-card.has-tip{cursor:help}
+  #shopTip{position:fixed;z-index:80;max-width:320px;background:#0d1119;border:1px solid var(--acc);
+    padding:10px 12px;font-size:13px;line-height:1.55;color:var(--ink);white-space:pre-wrap;
+    box-shadow:0 6px 24px rgba(0,0,0,.55);display:none;pointer-events:none}
+
+  /* ===== パートナー ===== */
+  .shop-card.sel{border-color:var(--acc);background:var(--acc-dim)}
+  .slotchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);padding:5px 10px;font-size:13px;margin:0 6px 6px 0}
+  .linkbtn{background:none;border:0;color:var(--acc);cursor:pointer;font-size:12px;padding:0}
+  .uniquebox{border:1px solid var(--acc);background:var(--acc-dim);padding:8px 10px;margin:8px 0;font-size:13px}
+
+  /* ===== イベント ===== */
+  .ev-card{width:280px;border:1px solid var(--line2);cursor:pointer;overflow:hidden;position:relative;background:#0e1219}
+  .ev-card .ev-banner{position:relative;height:120px;background:#11151c;overflow:hidden}
+  .ev-card .ev-banner img{width:100%;height:100%;object-fit:cover}
+  .ev-card .ev-jk{position:absolute;left:10px;top:10px;width:76px;height:76px;object-fit:cover;border:1px solid rgba(255,255,255,.5)}
+  .ev-card .ev-jk.ph{display:flex;align-items:center;justify-content:center;background:#0b0e13;color:var(--muted);font-size:10px}
+  .ev-card .ev-t{position:absolute;left:10px;bottom:8px;right:10px;font-weight:800;text-shadow:0 1px 4px #000}
+  .ev-card .ev-p{padding:8px 10px}
+  .ev-card .ev-pbar{height:8px;background:rgba(255,255,255,.12);margin-top:4px}
+  .ev-card .ev-pfill{height:100%;background:#37c98a}
+  .ev-codecard{width:280px;border:1px dashed var(--line2);padding:14px;display:flex;flex-direction:column;gap:8px;justify-content:center}
+  .epbody{flex:1;display:flex;flex-direction:column;min-height:0;padding:0 20px 16px;gap:10px}
+  .eptop{position:relative;border:1px solid var(--line2);padding:14px;display:grid;grid-template-columns:200px 1fr 200px;gap:14px;overflow:hidden}
+  .eptop .ep-jacket{width:200px;height:200px;position:relative;background:#0e1219;border:1px solid var(--line2)}
+  .eptop .ep-jacket img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .eptop .ep-jacket .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px}
+  .eptop .ep-rewards{font-size:13px;line-height:1.7;overflow:auto;max-height:200px}
+  .eptop .ep-rewards .r{display:block}
+  .eptop .ep-rewards .r.done{color:var(--acc)}
+  .eptop .ep-partner{justify-self:end}
+  .eptop .ep-partner img{max-height:200px;max-width:200px;object-fit:contain;display:block}
+  .eptop .ep-mult{grid-column:1 / -1;text-align:right;font-weight:700;color:#ffb14e}
+  .eptop .ep-bar{grid-column:1 / -1;position:relative;height:14px;background:rgba(255,255,255,.12)}
+  .eptop .ep-fill{height:100%;background:#37c98a}
+  .eptop .ep-bar .mk{position:absolute;top:-6px;transform:translateX(-50%);color:#9fb0c6;font-size:11px}
+  .eptop .ep-ticket{grid-column:1 / -1;display:flex;gap:12px;align-items:center}
+  .epselect{flex:1;display:flex;min-height:0;gap:16px}
+  .epselect .listcol{flex:1;min-width:0;display:flex}
+  .epselect .sidecol{width:300px;flex:0 0 auto}
+  .uniquebox .cta{padding:2px 12px;margin-left:8px}
+  .pndetail{border:1px solid var(--line2);padding:16px;display:flex;gap:18px;margin-bottom:6px;align-items:flex-start}
+  .pndetail .chara{width:280px;height:280px;flex:0 0 auto}
+  .pndetail .chara{width:280px;flex:0 0 auto;aspect-ratio:1/1;background:#0e1219;border:1px solid var(--line2);display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--muted)}
+  .pndetail .chara img{width:100%;height:100%;object-fit:cover}
+  .pninfo{flex:1;min-width:0}
+  .pninfo h2{margin:0 0 4px}
+  .pnstat{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:13px;margin:8px 0}
+  .pnstat b{color:var(--ink)}
+  .pnrew{margin-top:12px}
+  .pnrew .rw{display:flex;gap:8px;align-items:center;font-size:13px;padding:2px 0}
+  .pnrew .rw.done{color:var(--acc)}
+  .slotrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+  .slotrow select{padding:6px 8px;background:#0d1119;color:var(--ink);border:1px solid var(--line2)}
+  /* 画面遷移トランジション */
+  #sceneWipe{position:fixed;inset:0;z-index:3000;background:linear-gradient(160deg,#0a1526,#06121f 60%,#040b14);
+    transform:scaleY(0);transform-origin:top;pointer-events:none;
+    display:flex;align-items:center;justify-content:center;will-change:transform}
+  #sceneWipe.on{pointer-events:auto}
+  #sceneWipe .sw-mark{color:#22d3ee;font-size:34px;opacity:0;transition:opacity .18s ease;text-shadow:0 0 18px rgba(34,211,238,.6)}
+  #sceneWipe.on .sw-mark{opacity:.85}
+</style>
+</head>
+<body>
+
+<!-- 画面遷移トランジション(閉じる→開く) -->
+<div id="sceneWipe"><div class="sw-mark">◆</div></div>
+
+<!-- ============ ホーム ============ -->
+<section id="home" class="screen on">
+  <div class="home-bg"></div>
+  <div class="hw">
+    <div class="dmenu">
+      <button class="dbtn" data-go="partner"  style="left:236px;top:116px;width:128px;height:128px"><span class="dl">パートナー</span></button>
+      <button class="dbtn" data-go="events"   style="left:436px;top:116px;width:128px;height:128px"><span class="dl">イベント</span></button>
+      <button class="dbtn" data-go="shop"     style="left:136px;top:216px;width:128px;height:128px"><span class="dl">ショップ</span></button>
+      <button class="dbtn" data-go="select"   style="left:336px;top:216px;width:128px;height:128px"><span class="dl">フリープレイ</span></button>
+      <button class="dbtn" data-go="settings" style="left:36px;top:316px;width:128px;height:128px"><span class="dl">設定</span></button>
+      <button class="dbtn" data-go="timing"   style="left:236px;top:316px;width:128px;height:128px"><span class="dl">判定調整</span></button>
+      <button class="dbtn" data-go="credits"  style="left:436px;top:316px;width:128px;height:128px"><span class="dl">クレジット</span></button>
+      <div class="dbtn deco" style="left:372px;top:52px;width:56px;height:56px"></div>
+      <div class="dbtn deco" style="left:572px;top:252px;width:56px;height:56px"></div>
+      <div class="dbtn deco" style="left:372px;top:452px;width:56px;height:56px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 選曲 ============ -->
+<section id="select" class="screen">
+  <div class="topbar">
+    <button class="back" data-go="home">←</button>
+    <div id="scoreViewTabs" style="display:flex;gap:6px;margin-left:16px"></div>
+    <div class="grow"></div>
+    <div class="userwrap">
+      <div class="avatar"></div>
+      <div><div style="font-weight:600" id="userName">ゲスト</div>
+        <div class="rating small"><span id="curLine">0</span>　レーティング(仮) 0.00</div></div>
+    </div>
+  </div>
+  <div class="selbody">
+    <div class="listcol">
+      <div class="listtools">
+        <div class="search">🔍 <input id="searchInput" placeholder="曲名・作曲者で検索"></div>
+        <button class="sortbtn" data-sort="added">追加日</button>
+        <button class="sortbtn" data-sort="title">曲名</button>
+        <button class="sortbtn" data-sort="level">難易度</button>
+        <button class="sortbtn" data-sort="score">スコア</button>
+      </div>
+      <div class="listscroll" id="listScroll">
+        <div id="songList"></div>
+        <div class="addform" id="addForm">
+          <div class="r"><button class="minib" id="pickJson">譜面 .json</button><span class="fname" id="jsonName">未選択</span></div>
+          <div class="r"><button class="minib" id="pickWav">音源 .wav</button><span class="fname" id="wavName">未選択(任意)</span></div>
+          <div class="r" style="justify-content:flex-end;gap:8px">
+            <button class="minib" id="addCancel">キャンセル</button>
+            <button class="minib primary" id="addConfirm">曲を追加</button>
+          </div>
+        </div>
+        <div class="addrow" id="addRow" title="デバッグ: 譜面と音源を追加">＋</div>
+      </div>
+    </div>
+    <div class="sidecol">
+      <div class="jacket" id="jacket"><span>ジャケット準備中</span></div>
+      <div class="difftabs-h" id="diffTabs"></div>
+      <div class="props">
+        <div class="scoreline"><span class="badge" id="pBadge">-</span><span class="bigscore" id="pScore">-</span></div>
+        <div class="ptitle" id="pTitle">—</div>
+        <div class="pmeta" id="pMeta"></div>
+        <div class="unlockbox" id="unlockBox" style="display:none;margin-top:12px">
+          <div class="lockmsg" style="color:var(--muted);margin-bottom:8px">🔒 この難易度は未解禁です</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="cta" id="unlockPay"></button>
+            <button class="cta" id="unlockTicket"></button>
+          </div>
+        </div>
+        <div class="startrow"><button class="cta" id="dlBtn" style="display:none">この譜面をDL</button><button class="cta" id="delBtn" style="display:none">この曲を削除</button><div class="grow"></div><button class="startbtn" id="startBtn" title="プレイ">▶</button></div>
+      </div>
+    </div>
+  </div>
+  <input id="jsonFile" type="file" accept=".json,application/json" style="display:none">
+  <input id="wavFile" type="file" accept="audio/*" style="display:none">
+</section>
+
+<!-- ============ ユーザー設定 ============ -->
+<section id="settings" class="screen">
+  <div class="topbar"><button class="back" id="settingsBack">←</button><div class="h-title">ユーザー設定</div></div>
+  <div class="panel">
+    <h2>プレイヤー</h2>
+    <div class="field"><label>ユーザー名</label><input id="s_username" type="text" maxlength="32" placeholder="ゲスト" style="padding:7px 10px"><span class="val muted small" style="text-align:left">選曲画面の上部に表示（最大32文字）</span></div>
+    <div class="field"><label>プレイヤーアイコン</label><select id="s_icon" class="cta" style="padding:7px 10px"></select><span class="val muted small" style="text-align:left">解禁済みのアイコンから選択（既定は相棒のアイコン）</span></div>
+
+    <h2>プレイ</h2>
+    <div class="field"><label>ノートスピード</label><input id="s_hs" type="range" min="1" max="11" step="0.1"><span class="val" id="s_hsV"></span></div>
+    <div class="field"><label>レーン形状(台形)</label><input id="s_shape" type="range" min="0" max="9" step="1"><span class="val" id="s_shapeV"></span></div>
+    <div class="field"><label>レーン幅</label><input id="s_lw" type="range" min="10" max="100" step="5"><span class="val" id="s_lwV"></span></div>
+    <div class="field"><label>判定ライン位置</label><input id="s_jline" type="range" min="0" max="60" step="1"><span class="val" id="s_jlineV"></span></div>
+    <div class="field"><label>レーン透明度</label><input id="s_laneop" type="range" min="0" max="100" step="5"><span class="val" id="s_laneopV"></span></div>
+    <div class="field"><label>出力遅延補正</label><input id="s_latcomp" type="checkbox"><span class="val"></span></div>
+    <div class="field"><label>プレイ背景</label><select id="s_bg" class="cta" style="padding:7px 10px"></select><span class="val muted small" style="text-align:left">曲プレイ中の背景（ジャケットは固定位置に重ねて表示）</span></div>
+    <h2>音量</h2>
+    <div class="field"><label>マスター</label><input id="v_master" type="range" min="0" max="100"><span class="val" id="v_masterV"></span></div>
+    <div class="field"><label>楽曲</label><input id="v_music" type="range" min="0" max="100"><span class="val" id="v_musicV"></span></div>
+    <div class="field"><label>クリック音</label><input id="v_click" type="range" min="0" max="100"><span class="val" id="v_clickV"></span></div>
+    <div class="field"><label>ワイプ音</label><input id="v_wipe" type="range" min="0" max="100"><span class="val" id="v_wipeV"></span></div>
+    <div class="field"><label>ホールド音</label><input id="v_hold" type="range" min="0" max="100"><span class="val" id="v_holdV"></span></div>
+    <div class="field"><label>空打ち音</label><input id="v_empty" type="range" min="0" max="100"><span class="val" id="v_emptyV"></span></div>
+    <h2>キーコンフィグ</h2>
+    <div class="note">ボタンを押してから割り当てたいキーを押します。</div>
+    <div class="keys" id="keyRow"></div>
+
+    <h2>ノーツスキン</h2>
+    <div class="field"><label>使用スキン</label>
+      <select id="s_skin" class="cta" style="padding:7px 10px"></select><span class="val muted small" style="text-align:left">解禁済みのノーツスキンから選択</span></div>
+
+    <h2 id="dbgHead">デバッグ</h2>
+    <div class="field" id="dbgField"><label>デバッグモード</label><button class="cta" id="dbgExit">デバッグモードを終了</button><span class="val muted small" style="text-align:left">有効化はイベント画面のシリアルコード入力から。ここで終了できます。</span></div>
+    <div class="field" id="dbgCurField"><label>通貨・アイテム(デバッグ)</label>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <span id="dbgCur" style="min-width:110px">0</span>
+        <button class="cta" id="curAdd">+1000</button>
+        <button class="cta" id="curReset">0にする</button>
+        <span id="dbgTicket" style="min-width:90px">チケット 0</span>
+        <button class="cta" id="tkAdd">チケット+1</button>
+        <button class="cta" id="unlockReset">解禁リセット</button>
+      </div><span class="val"></span></div>
+    <div class="field" id="dbgResetField"><label>全データリセット</label>
+      <button class="cta" id="fullReset" style="border-color:#f0553c;color:#ff7a5a">全リセット</button>
+      <span class="val muted small" style="text-align:left">プロファイル・スコア・設定・追加曲・スキンを初期化（デバッグ設定は保持）</span></div>
+
+    <div id="modsWrap">
+      <h2>プレイ修飾子（開発用）</h2>
+      <div class="note">本来はスキル/パートナーが設定する値です。動作確認用に手動で切り替えられます。</div>
+      <div class="field"><label>HPゲージ</label>
+        <select id="m_gauge" class="cta" style="padding:6px 10px">
+          <option value="0">OFF</option><option value="1">Lv1</option><option value="2">Lv2</option>
+          <option value="3">Lv3</option><option value="4">Lv4</option><option value="5">Lv5</option>
+        </select><span class="val"></span></div>
+      <div class="field"><label>ミラー</label><input id="m_mirror" type="checkbox"><span class="val"></span></div>
+      <div class="field"><label>判定メーター(右下)</label><input id="m_meter" type="checkbox"><span class="val"></span></div>
+      <div class="field"><label>統計表示(右下)</label><input id="m_stats" type="checkbox"><span class="val"></span></div>
+      <div class="field"><label>コンボ詳細(右下)</label><input id="m_combo" type="checkbox"><span class="val"></span></div>
+      <div class="field"><label>スコア表示方式</label>
+        <select id="m_score" class="cta" style="padding:6px 10px">
+          <option value="add">加算(通常)</option><option value="sub">減算(1010000起点)</option><option value="ratio">割合(最大101.00%)</option>
+        </select><span class="val"></span></div>
+      <div class="field"><label>速度80%</label><input id="m_spd80" type="checkbox"><span class="val muted small" style="text-align:left">Slow・記録なし</span></div>
+      <div class="field"><label>速度1.1倍</label><input id="m_spd110" type="checkbox"><span class="val muted small" style="text-align:left">スピードトライアル</span></div>
+      <div class="field"><label>速度1.3倍</label><input id="m_spd130" type="checkbox"><span class="val muted small" style="text-align:left">スピードトライアル【狂】</span></div>
+      <div class="field"><label>ベストスコア表示(上部バー)</label><input id="m_best" type="checkbox"><span class="val"></span></div>
+      <div class="note">※HPゲージ Lv1以上で「ゲージ0失敗」は自動有効。ゲージLvはスキル/固有スキルからも加算されます。</div>
+    </div>
+
+    <div class="field"><label>解禁履歴を復元</label><button class="cta" id="restoreUnlocks">復元</button><span class="val muted small" style="text-align:left">パートナーのレベル報酬・イベント進捗・楽曲パック購入から、曲/スキン/パートナー等の解禁状態を正しく復元します（アップデートで途中に追加された解禁の取りこぼし対策／消費アイテムは増えません）</span></div>
+
+    <div style="margin-top:24px;display:flex;gap:12px;align-items:center">
+      <button class="cta primary" id="saveSettings">保存</button>
+      <button class="cta" id="resetSettings">既定に戻す</button>
+      <span class="note" id="saveMsg"></span>
+    </div>
+    <div class="note" style="margin-top:14px">※ 設定はこの端末に保存されます。プレイ画面への自動反映は今後の連携で対応します。</div>
+  </div>
+</section>
+
+<!-- ============ 判定調整 ============ -->
+<section id="timing" class="screen">
+  <div class="topbar"><button class="back" data-go="home">←</button><div class="h-title">判定調整</div></div>
+  <div class="panel">
+    <h2>判定タイミングオフセット</h2>
+    <div class="note">テスト拍に合わせて手を叩き、体感でずれない値に調整してください。＋方向でノーツが手前に来ます。</div>
+    <div class="field"><label>オフセット</label><input id="t_offset" type="range" min="-100" max="100" step="1"><span class="val" id="t_offsetV"></span></div>
+    <div style="display:flex;gap:12px;margin:16px 0;align-items:center">
+      <button class="cta" id="t_metro">テスト拍 再生/停止</button>
+      <button class="cta primary" id="t_save">保存</button>
+      <span class="note" id="t_msg"></span>
+    </div>
+
+    <h2 style="margin-top:24px">タップ校正</h2>
+    <div class="note">「校正開始」を押し、鳴っているテスト拍に合わせて <b>Space</b> か下の「タップ」を叩いてください。8回以上でズレの中央値から推奨オフセットを算出します。</div>
+    <div style="display:flex;gap:12px;margin:12px 0;align-items:center;flex-wrap:wrap">
+      <button class="cta" id="t_calstart">校正開始</button>
+      <button class="cta primary" id="t_tap" style="min-width:160px" disabled>タップ</button>
+      <button class="cta" id="t_calapply" disabled>推奨値を適用</button>
+    </div>
+    <div class="note" id="t_calinfo">計測: 0 打</div>
+  </div>
+</section>
+
+<!-- ============ プレイ ============ -->
+<section id="play" class="screen">
+  <div class="playbar">
+    <span class="pb-diff" id="pbDiff"></span>
+    <span class="pb-title" id="pbTitle"></span>
+    <span class="pb-score muted small" id="pbScore"></span>
+    <div class="grow"></div>
+    <span class="muted small">S D F J K L / Esc ポーズ → 選曲へ戻る</span>
+  </div>
+  <iframe id="playFrame" title="play"></iframe>
+</section>
+
+<!-- ============ リザルト ============ -->
+<section id="results" class="screen">
+  <div class="topbar"><div class="h-title">RESULT</div></div>
+  <div class="panel" style="display:flex;align-items:center;justify-content:center;gap:32px;position:relative;overflow:hidden">
+    <img id="rJacket" alt="" style="display:none;width:34vh;height:34vh;object-fit:cover;border:1px solid var(--line2);flex:0 0 auto">
+    <div style="display:flex;flex-direction:column;align-items:center;text-align:center;flex:0 0 auto">
+      <div id="rSong" class="muted"></div>
+      <div style="display:flex;align-items:center;gap:26px;margin:14px 0">
+        <div id="rRank" style="font-size:84px;font-weight:800;color:var(--acc);min-width:150px">A</div>
+        <div style="text-align:left"><div class="muted small">SCORE</div><div id="rScore" style="font-size:46px;font-weight:700;line-height:1">0</div></div>
+      </div>
+      <div id="rFC" style="height:22px;font-weight:800;letter-spacing:2px;color:#7fd8ff"></div>
+      <table id="rTable" style="margin:14px auto;font:15px/1.9 ui-monospace,Consolas,monospace;border-collapse:collapse"></table>
+      <div id="rStats" class="muted"></div>
+      <div id="rBest" style="margin-top:10px;font-weight:800"></div>
+      <div style="display:flex;gap:14px;margin-top:26px">
+        <button class="cta primary" id="rRetry">もう一度</button>
+        <button class="cta" id="rSelect">選曲へ</button>
+        <button class="cta" id="rHome">ホームへ</button>
+      </div>
+    </div>
+    <img id="rPartner" alt="" style="display:none;max-height:78vh;max-width:38vw;object-fit:contain;flex:0 1 auto;pointer-events:none">
+  </div>
+</section>
+
+<!-- ============ パートナー ============ -->
+<section id="partner" class="screen">
+  <div class="topbar"><button class="back" data-go="home">←</button><div class="h-title">パートナー</div>
+    <div class="grow"></div><div class="rating small" id="pnCur">0</div></div>
+  <div class="panel" style="overflow-y:auto;flex:1">
+    <div class="pndetail" id="pnDetail"></div>
+    <div class="shop-sec"><h3>パートナー</h3><div class="shop-grid" id="pnPartnerGrid"></div></div>
+    <div class="shop-sec"><h3>スキル</h3><div class="shop-grid" id="pnSkillGrid"></div></div>
+  </div>
+</section>
+
+<!-- ============ イベント一覧 ============ -->
+<section id="events" class="screen">
+  <div class="topbar"><button class="back" data-go="home">←</button><div class="h-title">イベント</div>
+    <div class="grow"></div><div class="rating small"><span id="evCur">0</span></div></div>
+  <div class="panel" style="overflow-y:auto">
+    <div class="shop-grid" id="evGrid"></div>
+  </div>
+</section>
+
+<!-- ============ イベント本体 ============ -->
+<section id="eventpage" class="screen">
+  <div class="topbar"><button class="back" data-go="events">←</button><div class="h-title" id="epTitle">イベント</div>
+    <div class="grow"></div><div class="rating small"><span id="epTk">0</span></div></div>
+  <div class="epbody">
+    <div class="eptop">
+      <div class="ep-jacket"><img id="epJacket" alt="" style="display:none"><span class="ph">ジャケット</span></div>
+      <div class="ep-rewards" id="epRewards"></div>
+      <div class="ep-partner"><img id="epPartner" alt="" style="display:none"></div>
+      <div class="ep-mult" id="epMult"></div>
+      <div class="ep-bar"><div class="ep-fill" id="epFill"></div><div id="epMarks"></div></div>
+      <div class="ep-ticket"><button class="cta" id="epUseTicket">イベントチケットを投入(+進捗)</button><span class="muted small" id="epProg"></span></div>
+    </div>
+    <div class="epselect">
+      <div class="listcol"><div class="listscroll"><div id="epList"></div></div></div>
+      <div class="sidecol" id="epSide"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ショップ ============ -->
+<section id="shop" class="screen">
+  <div class="topbar"><button class="back" data-go="home">←</button><div class="h-title">ショップ</div>
+    <div class="grow"></div><div class="rating small" id="shopCur">0</div></div>
+  <div class="panel">
+    <div class="note">曲を通貨で解禁できます。購入した曲はフリープレイに追加されます。</div>
+    <div id="shopList" style="margin-top:12px;display:flex;flex-direction:column;gap:8px"></div>
+  </div>
+</section>
+
+<!-- ============ クレジット ============ -->
+<section id="credits" class="screen">
+  <div class="topbar"><button class="back" data-go="home">←</button><div class="h-title">クレジット</div></div>
+  <div class="panel"><div id="creditsBody" class="credits-body"></div></div>
+</section>
+
+<script>
+"use strict";
+/* ===== 保存キーの名前空間 ===== */
+// 現在は本体と先行版(Exp-ver)でセーブデータを共有する設定（STORE_NS を空にしている）。
+// 分けたい場合は下の行を次に置き換える（URLで判定するので exp→main のマージでも書き換え不要）:
+//   const STORE_NS=/\/SYNC-SCALE_Exp-ver\//i.test(location.pathname)?'exp.':'';
+const STORE_NS='';
+function SK(k){ return STORE_NS+k; }
+
+/* ===== デバッグモード ===== */
+const DEBUG_BUILD=true;                       // リリースビルドでは false にする(ボタンが消え起動不可)
+function debugOn(){ return DEBUG_BUILD && localStorage.getItem(SK('rhythmDebug'))==='1'; }
+
+/* ===== 画面遷移 ===== */
+const SCREENS=['home','select','partner','shop','events','eventpage','settings','timing','play','credits','results'];
+let current='home';
+let playing=null;   // {id,diff} 現在プレイ中の曲
+let playFromEvent=null;         // イベントページから起動した場合のイベントid
+let playFromEventChallenge=false; // 解禁チャレンジとして起動したか
+let epIsChallenge=false;        // イベントページで解禁チャレンジ曲を選択中か
+function showScreen(name){
+  if(!SCREENS.includes(name))return;
+  if(current==='play'&&name!=='play')document.getElementById('playFrame').src='about:blank';
+  if((current==='select'||current==='eventpage')&&name!=='select'&&name!=='eventpage')stopPreview();   // 選曲/イベント選曲を離れたら試聴停止
+  if(current==='timing'&&name!=='timing'){ if(typeof calStop==='function')calStop(); if(metroTimer){clearInterval(metroTimer);metroTimer=null;} }
+  current=name;
+  for(const s of SCREENS)document.getElementById(s).classList.toggle('on',s===name);
+  if(name==='select'){ renderAll(); startPreview(songById(selId)); }
+  if(name==='partner')renderPartner();
+  if(name==='shop')renderShop();
+  if(name==='events')renderEvents();
+  if(name==='eventpage'){ renderEventPage(); const es=songById('b:'+(epSelId||'')); if(es)startPreview(es, epDiff); }
+  if(name==='settings')loadSettingsUI();
+  if(name==='credits')renderCredits();
+  if(name==='timing')loadTimingUI();
+  if(name==='play')startPlay();
+  updateMenuBgm(name);   // 選曲/プレイ以外でメニューBGM
+}
+document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>showScreen(b.dataset.go)));
+
+/* ===== 画面遷移トランジション ===== */
+const WIPE_MS=280;
+let wipeBusy=false, awaitingPlayReady=false;
+// リザルト用アニメ付きワイプ(上から閉じ→下へ開く。終了時は現状維持)
+function wipeClose(){ const el=document.getElementById('sceneWipe'); if(!el)return Promise.resolve();
+  el.classList.add('on'); el.style.transition=`transform ${WIPE_MS}ms cubic-bezier(.4,0,.2,1)`;
+  el.style.transformOrigin='top'; void el.offsetHeight; el.style.transform='scaleY(1)';
+  return new Promise(r=>setTimeout(r,WIPE_MS)); }
+function wipeOpen(){ const el=document.getElementById('sceneWipe'); if(!el)return Promise.resolve();
+  el.style.transition=`transform ${WIPE_MS}ms cubic-bezier(.4,0,.2,1)`;
+  el.style.transformOrigin='bottom'; void el.offsetHeight; el.style.transform='scaleY(0)';
+  return new Promise(r=>setTimeout(()=>{ el.classList.remove('on'); r(); },WIPE_MS)); }
+// 開始トランジションはplayer側スプラッシュ(ジャケット+キー確認)が担うため、
+// iframeロード中のちらつきを消す“瞬間の暗幕”のみ担当(アニメなし)
+function coverShow(){ const el=document.getElementById('sceneWipe'); if(!el)return;
+  el.classList.remove('on'); el.style.transition='none'; el.style.transformOrigin='top'; void el.offsetHeight; el.style.transform='scaleY(1)'; }
+function coverHide(){ const el=document.getElementById('sceneWipe'); if(!el)return;
+  el.style.transition='none'; el.style.transform='scaleY(0)'; el.classList.remove('on'); }
+// 選曲/イベント/リトライ → プレイ。暗幕→プレイ画面ロード→playerがスプラッシュを上から降ろす
+function goPlay(){
+  if(wipeBusy)return; wipeBusy=true;
+  playSound('transition');
+  coverShow();
+  showScreen('play');           // iframe を読み込み、playerが譜面を準備
+  awaitingPlayReady=true;
+  try{ document.getElementById('playFrame').focus(); }catch(_){}
+  // 保険: playReadyが来なければ暗幕を外す
+  setTimeout(()=>{ if(awaitingPlayReady){ awaitingPlayReady=false; coverHide(); wipeBusy=false; } }, 2500);
+}
+// プレイ(iframe)からの通知
+window.addEventListener('message',e=>{
+  const d=e.data||{};
+  if(d.type==='playReady'){
+    if(awaitingPlayReady){ awaitingPlayReady=false; coverHide(); wipeBusy=false; }
+    try{ document.getElementById('playFrame').focus(); }catch(_){}   // キー入力をplayerへ
+  }
+  else if(d.type==='toSelect'){ wipeBusy=false; showScreen((playing&&playing.eventId)?'eventpage':'select'); }
+  else if(d.type==='playStarted'){
+    // イベント通常プレイの券消費は、指置きチェック通過(プレイ開始)後に行う。チャレンジ・非イベントは無消費。
+    if(playing && playing.eventId && !playing.challenge && getEventTickets()>0) addEventTickets(-1);
+  }
+  else if(d.type==='result'){
+    (async()=>{ playSound('transition'); await wipeClose(); showResult(d); if(!d.auto)playSound(d.failed?'fail':'clear'); await wipeOpen(); })();
+  }
+});
+
+/* ===== 難易度 ===== */
+const DIFFS=[
+  {key:'Easy',   label:'EASY',   color:'#37c98a'},
+  {key:'Hard',   label:'HARD',   color:'#f0a63c'},
+  {key:'Master', label:'MASTER', color:'#c060e0'},
+  {key:'Arcana', label:'ARCANA', color:'#22d3ee'},   // シアン。曲ごとのスコア解禁まで非表示
+];
+const DIFF_KEYS=['Easy','Hard','Master','Arcana'];    // データ/スコアの走査用(全難易度)
+let activeDiff='Master';
+function diffColor(k){return (DIFFS.find(d=>d.key===k)||DIFFS[2]).color;}
+// レベル表示: .0〜.5 は切り捨て / .6〜.9 は切り捨て+"+"（例 10.4→"10", 10.7→"10+"）。数値以外('-','?'等)はそのまま
+function lvDisp(v){
+  const n=Number(v);
+  if(v==null||v===''||!isFinite(n))return (v==null?'-':String(v));
+  const r=Math.round(n*10)/10, base=Math.floor(r+1e-9), f=Math.round((r-base)*10);
+  return f>=6?(base+'+'):String(base);
+}
+function applyTheme(){const c=diffColor(activeDiff);
+  document.documentElement.style.setProperty('--acc',c);
+  document.documentElement.style.setProperty('--acc-dim',c+'26');}
+function diffKeyFromName(n){n=(n||'').toUpperCase();if(n.includes('EASY'))return 'Easy';if(n.includes('HARD'))return 'Hard';if(n.includes('ARCANA'))return 'Arcana';return 'Master';}
+// Arcana(曲ごと・解禁率制)。Arcana譜面がある曲は未解禁でも[?]として難易度スロットを表示する。
+function arcanaExists(song){ return !!(song && song.diffs && song.diffs.Arcana); }
+function arcanaUnlocked(id){ const a=loadProfile().arcana||{}; return !!(a[id]&&a[id].unlocked); }
+function arcanaRate(id){ const a=loadProfile().arcana||{}; return Math.max(0,Math.min(100,(a[id]&&+a[id].rate)||0)); }
+function arcanaSelectable(song){ return arcanaExists(song) && arcanaUnlocked(song.id); }   // 解禁済みのみ選択可
+// その曲で表示すべき難易度スロット(Arcana譜面がある曲は[?]でも枠を出す)
+function visibleDiffs(song){ return DIFFS.filter(df=>df.key!=='Arcana' || arcanaExists(song)); }
+// activeDiffがArcanaなのに選択不可(未解禁)なら Master に戻す
+function ensureDiffValid(){ const s=songById(selId); if(activeDiff==='Arcana' && !arcanaSelectable(s)){ activeDiff='Master'; applyTheme(); } }
+// Arcana解禁率(曲ごと)。通常モードのMaster成績で加算し、100%で解禁。
+//  加算量: S≥990,000 → +100% / A+≥970,000 → +20% / それ未満 → +5% / Fail → +0%(失敗での最速解禁を防止)
+//  体力ゲージ有効(Lv1..5)でFailせず完走した場合、解禁値に +[5,10,15,20,25]% ボーナス
+const ARCANA_S=990000, ARCANA_A=970000;
+const ARCANA_GAUGE_BONUS=[5,10,15,20,25];
+function arcanaGainFor(score, failed, gaugeLevel){
+  if(failed)return 0;
+  let inc = score>=ARCANA_S?100 : score>=ARCANA_A?20 : 5;
+  const gl=Math.max(0,Math.min(5,gaugeLevel|0));
+  if(gl>=1)inc += ARCANA_GAUGE_BONUS[gl-1];
+  return inc;
+}
+function maybeUnlockArcana(songId, score, failed, gaugeLevel){
+  const s=songById(songId); if(!s||!(s.diffs&&s.diffs.Arcana))return;   // Arcana譜面が無ければ無視
+  const p=loadProfile(); p.arcana=p.arcana||{};
+  const a=p.arcana[songId]||{rate:0,unlocked:false};
+  if(a.unlocked)return;
+  a.rate=Math.max(0,(+a.rate||0))+arcanaGainFor(score, failed, gaugeLevel);
+  if(a.rate>=100){ a.unlocked=true; a.rate=100; }
+  p.arcana[songId]=a; saveProfile(p);
+  if(a.unlocked)enqueueDiffUnlock(songId,'Arcana');   // アルカナ解禁も解禁演出へ
+}
+
+/* ===== 曲データ ===== */
+// 1曲 = 1音源(audioBuf) + 難易度ごとの譜面(最大4: E/H/M/A)。diff={level,best,chartText}
+let songs=[
+  { id:1, title:'テスト譜面', artist:'作曲者', charter:'譜面制作', audioBuf:null, audioName:null, added:Date.now(),
+    diffs:{ Easy:null, Hard:null, Master:{level:7, best:null, chartText:null}, Arcana:null } },
+];
+let selId=1, sortKey='added', sortAsc=false, searchQ='';
+
+/* ===== 永続化(IndexedDB: 曲・音源・ベストを保存) ===== */
+const DB={
+  db:null,
+  open(){ return new Promise((res,rej)=>{
+    const r=indexedDB.open(SK('rhythmGame'),2);
+    r.onupgradeneeded=()=>{ const db=r.result;
+      if(!db.objectStoreNames.contains('songs'))db.createObjectStore('songs',{keyPath:'id'});
+      if(!db.objectStoreNames.contains('skins'))db.createObjectStore('skins',{keyPath:'id'}); };
+    r.onsuccess=()=>{ DB.db=r.result; res(r.result); };
+    r.onerror=()=>rej(r.error);
+  }); },
+  store(name,mode){ return DB.db.transaction(name,mode).objectStore(name); },
+  getAll(name){ return new Promise((res,rej)=>{ const r=DB.store(name,'readonly').getAll(); r.onsuccess=()=>res(r.result||[]); r.onerror=()=>rej(r.error); }); },
+  put(name,v){ return new Promise((res,rej)=>{ const r=DB.store(name,'readwrite').put(v); r.onsuccess=()=>res(); r.onerror=()=>rej(r.error); }); },
+  del(name,id){ return new Promise((res,rej)=>{ const r=DB.store(name,'readwrite').delete(id); r.onsuccess=()=>res(); r.onerror=()=>rej(r.error); }); },
+};
+/* ===== データ供給の基盤 =====
+   曲は2系統: 同梱曲(manifest からfetch) と ユーザー曲(IndexedDB)。
+   参照先は DATA_BASE のみ変えれば ローカルHTTP → GitHub Pages → CDN に切替可能。
+   ※fetch は http(s) 前提。file:// で開くと同梱曲は読めない(ユーザー曲のみ動作)。 */
+const DATA_BASE=(localStorage.getItem(SK('rhythmDataBase'))||'./');
+// タイトル画面背景(images/title_bg.png)。未配置なら表示されない(グラデーション基調のまま)。
+{ const hb=document.querySelector('#home .home-bg'); if(hb)hb.style.backgroundImage="url('"+DATA_BASE+"images/title_bg.png')"; }
+
+// --- スコアは曲の系統を問わず localStorage に一元管理 ---
+const SCKEY=SK('rhythmScores');
+function loadScoreMap(){try{return JSON.parse(localStorage.getItem(SCKEY)||'{}');}catch(e){return {};}}
+function saveScoreMap(m){localStorage.setItem(SCKEY,JSON.stringify(m));}
+// スコアはモード別: normal(通常) / trial(1.1) / trialkyo(1.3)。normalは後方互換のため接尾辞なし
+let scoreView='normal';   // 選曲画面で表示中のスコアモード
+function scoreKey(id,diff,mode){ return id+'::'+diff+((mode&&mode!=='normal')?('::'+mode):''); }
+function getBest(id,diff,mode){return loadScoreMap()[scoreKey(id,diff,mode)]||null;}
+function setBest(id,diff,best,mode){const m=loadScoreMap();m[scoreKey(id,diff,mode)]=best;saveScoreMap(m);}
+function applyBests(list,mode){const m=loadScoreMap();for(const s of list)for(const k of DIFF_KEYS){const d=s.diffs[k];if(d)d.best=m[scoreKey(s.id,k,mode)]||null;}}
+function migrateBestsToMap(list){const m=loadScoreMap();let ch=false;for(const s of list)for(const k of DIFF_KEYS){const d=s.diffs[k];if(d&&d.best&&!m[scoreKey(s.id,k)]){m[scoreKey(s.id,k)]=d.best;ch=true;}}if(ch)saveScoreMap(m);}
+function hasScoresInMode(mode){ if(mode==='normal')return true; const m=loadScoreMap(); return Object.keys(m).some(k=>k.endsWith('::'+mode)); }
+
+/* ===== プレイヤープロファイル(セーブデータ基盤) =====
+   通貨・解禁フラグ・装備を1つの器に集約。将来のショップ/パートナー/イベントはここを読む。
+   バージョン付きにして後方互換の移行を可能にする。 */
+const PROFKEY=SK('rhythmProfile');
+const PROFILE_DEFAULT={version:1,currency:0,unlocks:{},items:{diffTicket:0,eventTicket:0,arcanaShard:0},
+  skills:{},partners:{},events:{},arcana:{},redeemedCodes:[],equipped:{partner:null,skills:[]}};
+function loadProfile(){
+  try{ const p=Object.assign({},PROFILE_DEFAULT,JSON.parse(localStorage.getItem(PROFKEY)||'{}'));
+    p.unlocks=p.unlocks||{}; p.items=Object.assign({diffTicket:0,eventTicket:0,arcanaShard:0},p.items||{});
+    p.skills=p.skills||{}; p.partners=p.partners||{}; p.events=p.events||{}; p.arcana=p.arcana||{}; p.redeemedCodes=p.redeemedCodes||[];
+    p.equipped=p.equipped||{partner:null,skills:[]}; return p; }
+  catch(e){ return JSON.parse(JSON.stringify(PROFILE_DEFAULT)); }
+}
+function saveProfile(p){localStorage.setItem(PROFKEY,JSON.stringify(p));}
+// 初回起動(プロファイル未保存)のみ、デフォルトのノーツスキン(skin00)とパートナー(partner00)を
+// 解禁・装備した状態でプロファイルを作成する。既存プレイヤーのデータには一切手を加えない。
+const DEFAULT_SKIN_ID='skin00', DEFAULT_PARTNER_ID='partner00';
+function ensureFirstRunDefaults(){
+  if(localStorage.getItem(PROFKEY))return;   // 既存プロファイルは触らない
+  const p=JSON.parse(JSON.stringify(PROFILE_DEFAULT));
+  p.unlocks['noteskin:'+DEFAULT_SKIN_ID]=true;
+  p.unlocks['partner:'+DEFAULT_PARTNER_ID]=true;
+  p.partners[DEFAULT_PARTNER_ID]={level:1,exp:0};
+  p.equipped={partner:DEFAULT_PARTNER_ID,skills:[]};   // 自動装備は初回起動時のみ
+  saveProfile(p);
+}
+// デフォルトの skin00 / partner00 は「常に解禁」を保証する。プレイ途中の既存データや
+// アップデート後の起動でも、未解禁なら解禁を付与する(装備・自動選択は変更しない)。
+// partner00 の所持レコード(Lv1)も無ければ用意する。既存の進捗は上書きしない。
+function ensureDefaultUnlocks(){
+  const p=loadProfile(); let changed=false;
+  if(!p.unlocks['noteskin:'+DEFAULT_SKIN_ID]){ p.unlocks['noteskin:'+DEFAULT_SKIN_ID]=true; changed=true; }
+  if(!p.unlocks['partner:'+DEFAULT_PARTNER_ID]){ p.unlocks['partner:'+DEFAULT_PARTNER_ID]=true; changed=true; }
+  if(!p.partners[DEFAULT_PARTNER_ID]){ p.partners[DEFAULT_PARTNER_ID]={level:1,exp:0}; changed=true; }
+  if(changed)saveProfile(p);
+}
+// 解禁履歴の復元: パートナーのレベル報酬(現在Lv以下)・イベント解禁済み曲・所持パックの1曲目 から、
+// 非消費の解禁(曲/ノーツスキン/パートナー/アイコン/背景)を正しい状態に戻す。
+// 消費アイテム(通貨/各種チケット・晶石)は増殖防止のため復元しない。スキルは未所持のもののみ付与(星/重複は増やさない)。
+// 解禁フラグを直接立てる(解禁演出ポップアップは出さない)。付与件数を返す。
+function restoreUnlocks(){
+  let n=0;
+  const NONCONS=new Set(['song','noteskin','icon','bg','partner']);
+  { const p=loadProfile();
+    const own=(key)=>{ if(!p.unlocks[key]){ p.unlocks[key]=true; n++; } };
+    // パートナーのレベル報酬(現在レベル以下)
+    for(const pid in (p.partners||{})){
+      const meta=partnerMetaById(pid); if(!meta)continue;
+      const lv=(p.partners[pid].level)||1;
+      for(const rw of (meta.levelRewards||[])){
+        if(!rw||!rw.type||(+rw.level||0)>lv)continue;
+        if(rw.type==='song') own('song:b:'+rw.id);
+        else if(rw.type==='partner'){ if(!p.partners[rw.id])p.partners[rw.id]={level:1,exp:0}; own('partner:'+rw.id); }
+        else if(NONCONS.has(rw.type)) own(rw.type+':'+rw.id);
+        // 消費アイテム(diffTicket/eventTicket/arcanaShard/currency)は復元しない
+      }
+    }
+    // イベントで解禁済みの曲(unlockedCount ぶん・source:event の曲のみ)
+    for(const ev of (CONTENT.events||[])){
+      if(eventIsLoop(ev))continue;   // 周回コースは曲解禁なし
+      const st=p.events&&p.events[ev.id]; if(!st)continue;
+      const songs=eventUnlockSongs(ev); const uc=Math.min(+st.unlockedCount||0, songs.length);
+      for(let i=0;i<uc;i++){ const so=songById('b:'+songs[i]); if(so&&songSource(so)==='event') own('song:b:'+songs[i]); }
+    }
+    // 所持している楽曲パックの1曲目(以降の曲はクリアで解禁済みのため既にunlocksにある)
+    for(const pk of (CONTENT.packs||[])){
+      if(p.unlocks['pack:'+pk.id] && pk.songs&&pk.songs[0]) own('song:b:'+pk.songs[0]);
+    }
+    saveProfile(p);
+  }
+  // スキル報酬: 未所持のものだけ付与(既所持は星/重複を増やさない=増殖防止)
+  for(const pid in (loadProfile().partners||{})){
+    const meta=partnerMetaById(pid); if(!meta)continue;
+    const lv=(loadProfile().partners[pid].level)||1;
+    for(const rw of (meta.levelRewards||[])){
+      if(rw&&rw.type==='skill'&&(+rw.level||0)<=lv){
+        const prof=loadProfile(); if(!(prof.skills&&prof.skills[rw.id])){ grantSkill(rw.id); n++; }
+      }
+    }
+  }
+  return n;
+}
+function getCurrency(){return loadProfile().currency||0;}
+function addCurrency(n){const p=loadProfile();p.currency=Math.max(0,Math.round((p.currency||0)+n));saveProfile(p);return p.currency;}
+function setCurrency(n){const p=loadProfile();p.currency=Math.max(0,Math.round(n)||0);saveProfile(p);}
+// 文字専用(alert/ツールチップ等。アイコンを出せない箇所)。画面表示は curHTML を使う。
+function fmtCur(n){return (n||0).toLocaleString('en-US')+' '+ITEMS.currency.label;}
+// --- 消費アイテム(汎用) ---
+function itemCount(type){return loadProfile().items[type]||0;}
+function addItem(type,n){const p=loadProfile();p.items[type]=Math.max(0,(p.items[type]||0)+n);saveProfile(p);return p.items[type];}
+function getTickets(){return itemCount('diffTicket');}
+function addTickets(n){return addItem('diffTicket',n);}
+function getEventTickets(){return itemCount('eventTicket');}
+function addEventTickets(n){return addItem('eventTicket',n);}
+/* ===== ログインボーナス(毎日イベントチケット1枚) ===== */
+// 端末ローカル日付 YYYY-MM-DD(UTCズレを避けるためローカル要素で生成)。
+function todayStr(){ const d=new Date(), z=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()); }
+// 記録日より今日が新しければ イベントチケット1枚付与(上限無視)＋記録日更新＋取得演出。初回起動も付与。
+// 端末日付を進めれば増殖可能(ローカル保存のため許容仕様)。
+function claimLoginBonus(){
+  const today=todayStr();
+  const last=(loadProfile().lastBonusDate)||'';
+  if(today>last){
+    addEventTickets(1);
+    { const p=loadProfile(); p.lastBonusDate=today; saveProfile(p); }   // 付与後に読み直して保存(上書き防止)
+    enqueueItem('eventTicket',1,'本日のログインボーナス');   // 取得ポップアップ(見出し差し替え)
+    return true;
+  }
+  return false;
+}
+// アイテム/通貨の定義。label=名称, note=ツールチップ, img=images.json の id(アイコン画像)。
+// currency は通貨(専用フィールド)だが表示上は同じ仕組みで扱う。
+const ITEMS={
+  currency:   { label:'シャード',         note:'シャード：ショップや難易度解禁に使う基本通貨',  img:'ic_shard' },
+  diffTicket: { label:'レゾナイト晶石',    note:'レゾナイト晶石：楽曲購入などに使用',           img:'ic_resonite' },
+  eventTicket:{ label:'イベントチケット',  note:'イベントチケット：イベントの通常プレイで消費',  img:'ic_eventticket' },
+  arcanaShard:{ label:'アルカナム晶石',    note:'アルカナム晶石：楽曲パック購入などに使用',       img:'ic_arcanum' },
+};
+const ITEM_LABEL={diffTicket:ITEMS.diffTicket.label,eventTicket:ITEMS.eventTicket.label,arcanaShard:ITEMS.arcanaShard.label,currency:ITEMS.currency.label};
+function itemLabel(t){return (ITEMS[t]&&ITEMS[t].label)||ITEM_LABEL[t]||t;}
+function itemNote(t){return (ITEMS[t]&&ITEMS[t].note)||itemLabel(t);}
+// 文字サイズと同じ正方形アイコンをインライン埋め込み(レイアウトを壊さない)。ホバーで注釈(title)。
+// 画像未登録/読込失敗時は ◆ にフォールバック。px 指定で拡大(ポップアップ用)。
+function itemIcon(key, px){
+  const it=ITEMS[key]; const title=esc(it?it.note:key); const alt=esc(it?it.label:key);
+  const im=it?imageById(it.img):null; const src=im?imageAsset(im.file):null;
+  const style=px?` style="width:${px}px;height:${px}px"`:'';
+  if(src)return `<img class="iic" src="${src}" alt="${alt}" title="${title}"${style} onerror="this.replaceWith(document.createTextNode('◆'))">`;
+  return `<span class="iic ph" title="${title}"${style}>◆</span>`;
+}
+function itemAmtHTML(key,n){ return itemIcon(key)+' '+(+n||0).toLocaleString('en-US'); }
+function curHTML(n){ return itemAmtHTML('currency', n); }
+// --- 曲の所持(曲自体の解禁: free/user は常に所持) ---
+function songSource(s){return (s&&s.acquire)||'free';}
+function ownedSong(s){ if(!s)return false; if(s.source==='user')return true;
+  const a=songSource(s); if(a==='free')return true; return !!loadProfile().unlocks['song:'+s.id]; }
+function setSongOwned(id){const p=loadProfile();const k='song:'+id;const already=!!p.unlocks[k];p.unlocks[k]=true;saveProfile(p);if(!already)enqueueSongOwned(id);}
+/* ===== 楽曲パック ===== */
+function packById(id){ return (CONTENT.packs||[]).find(p=>p.id===id); }
+function packOwned(id){ return !!loadProfile().unlocks['pack:'+id]; }
+function packUnlockScore(p){ return (p&&+p.unlockScore)||900000; }
+// bare曲id(例 'song05')が属するパックと索引を返す。無ければ null。
+function songPackInfo(bare){
+  for(const p of (CONTENT.packs||[])){ const i=(p.songs||[]).indexOf(bare); if(i>=0)return {pack:p, idx:i}; }
+  return null;
+}
+// 所持パックの未解禁曲(2曲目以降)のプレースホルダ一覧(選曲リストに選択不可で並べる)。
+function packPlaceholders(){
+  const out=[];
+  for(const p of (CONTENT.packs||[])){
+    if(!packOwned(p.id))continue;
+    const list=p.songs||[];
+    for(let i=1;i<list.length;i++){
+      const s=songById('b:'+list[i]); if(s&&ownedSong(s))continue;   // 解禁済みは通常表示に任せる
+      out.push({pack:p, idx:i, bare:list[i], prevBare:list[i-1]});
+    }
+  }
+  return out;
+}
+// --- スキル(重複取得で☆最大5、過剰分は通貨1000) ---
+function grantSkill(id){ const p=loadProfile(); const s=p.skills[id]||{star:0,dupes:0};
+  let res;
+  if(s.star<5){ res={id,before:s.star,star:s.star+1,dupe:false}; s.star++; }
+  else { s.dupes=(s.dupes||0)+1; res={id,before:5,star:5,dupe:true,dupes:s.dupes}; }
+  p.skills[id]=s; saveProfile(p);
+  if(typeof document!=='undefined')notifySkill(res);
+  return res; }
+// 重複を1個売却して ₡1,000（自動変換はしない・任意）
+function sellSkillDupe(id){ const p=loadProfile(); const s=p.skills[id]; if(!s||!(s.dupes>0))return false;
+  s.dupes--; saveProfile(p); addCurrency(1000); return true; }
+// スキル取得/ランクアップのトースト
+let _skillToastT=null;
+function notifySkill(res){
+  const m=(typeof skillById==='function')?skillById(res.id):null; const nm=m?m.name:res.id;
+  let el=document.getElementById('skillToast');
+  if(!el){ el=document.createElement('div'); el.id='skillToast'; document.body.appendChild(el);
+    el.style.cssText='position:fixed;left:50%;top:24px;transform:translateX(-50%);z-index:120;'+
+      'background:#0d1119;border:1px solid var(--acc);color:var(--ink);padding:12px 18px;'+
+      'font-size:14px;box-shadow:0 8px 28px rgba(0,0,0,.55);transition:opacity .3s;opacity:0'; }
+  const msg = res.dupe
+    ? `「${nm}」は☆5。重複を獲得（重複×${res.dupes}／パートナー画面で売却可）`
+    : (res.before>0 ? `スキル「${nm}」ランクアップ！ ☆${res.before} → ☆${res.star}` : `スキル「${nm}」を獲得！ ☆${res.star}`);
+  el.textContent=msg; el.style.opacity='1';
+  clearTimeout(_skillToastT); _skillToastT=setTimeout(()=>{ el.style.opacity='0'; },2200);
+}
+// --- 報酬付与(汎用) ---
+// 報酬を付与し、成功したら true を返す。参照id(曲/スキル/スキン/相棒)が存在しない等で
+// 適用できない場合は false(→コード消費を止める等に使う)。
+function grantReward(rw){
+  if(!rw||!rw.type)return false;
+  switch(rw.type){
+    case 'song':      if(!songById('b:'+rw.id))return false; setSongOwned('b:'+rw.id); return true;
+    case 'pack':{     const pk=packById(rw.id); if(!pk||!(pk.songs&&pk.songs.length))return false;
+                      const first='b:'+pk.songs[0]; if(!songById(first))return false;
+                      const pr=loadProfile(); pr.unlocks['pack:'+rw.id]=true; saveProfile(pr);
+                      setSongOwned(first);   // 1曲目を解禁(Easy/Hardは既定で再生可)。解禁演出も発火
+                      return true; }
+    case 'diffTicket':  addTickets(1); enqueueItem('diffTicket',1); return true;
+    case 'eventTicket': addEventTickets(1); enqueueItem('eventTicket',1); return true;
+    case 'arcanaShard': addItem('arcanaShard',+rw.id>0?+rw.id:1); enqueueItem('arcanaShard',+rw.id>0?+rw.id:1); return true;
+    case 'currency':    { const amt=+rw.id||0; addCurrency(amt); if(amt>0)enqueueItem('currency',amt); } return true;
+    case 'skill':       if(typeof skillById==='function'&&!skillById(rw.id))return false; grantSkill(rw.id); return true;
+    case 'noteskin':    if(typeof noteskinById==='function'&&!noteskinById(rw.id))return false;
+                        { const p=loadProfile(); p.unlocks['noteskin:'+rw.id]=true; saveProfile(p); } return true;
+    case 'partner':     if(!partnerMetaById(rw.id))return false;
+                        { const p=loadProfile(); if(!p.partners[rw.id])p.partners[rw.id]={level:1,exp:0}; p.unlocks['partner:'+rw.id]=true; saveProfile(p); } return true;
+    default:            { const p=loadProfile(); p.unlocks[rw.type+':'+rw.id]=true; saveProfile(p); } return true;  // icon/bg 等
+  }
+}
+/* ===== イベント ===== */
+function eventMetaById(id){return CONTENT.events.find(e=>e.id===id);}
+// 解禁対象曲(最大3)。ゲージ最大=200×曲数、解禁ポイントは200間隔。
+function eventUnlockSongs(ev){ return (ev&&Array.isArray(ev.unlockSongs)?ev.unlockSongs:[]).slice(0,3); }
+// 無限周回コース(loop:true)。steps=[{at,reward}] のマイルストーン。曲指定なし・1周したら進捗をラップ。
+function eventIsLoop(ev){ return !!(ev&&ev.loop); }
+// ステップ定義(しきい値 at の昇順)。loop は ev.steps、通常は解禁曲から200刻みを生成。
+function eventStepDefs(ev){
+  if(eventIsLoop(ev)) return (Array.isArray(ev.steps)?ev.steps:[]).slice().sort((a,b)=>a.at-b.at);
+  return eventUnlockSongs(ev).map((s,i)=>({at:200*(i+1), song:s}));
+}
+function eventStepCount(ev){ return eventStepDefs(ev).length; }
+function eventMax(ev){ const d=eventStepDefs(ev); return d.length?d[d.length-1].at:0; }
+function eventMultiplier(ev){ return +((ev&&ev.multiplier))||0; }   // 進捗=達成率×(1+multiplier)。既定0=達成率ぶん
+function eventState(id){ const p=loadProfile(); const s=p.events[id]||{}; return {progress:+s.progress||0, unlockedCount:+s.unlockedCount||0, stack:+s.stack||0, loops:+s.loops||0}; }
+function eventSaveState(id,st){ const p=loadProfile(); p.events[id]={progress:st.progress,unlockedCount:st.unlockedCount,stack:st.stack,loops:st.loops||0}; saveProfile(p); }
+function eventProgress(id){ return eventState(id).progress; }
+// 現在のゲージ上限=次の解禁ポイント(未解禁が残る間)。全解禁なら max。
+// 現在のゲージ上限=次のステップしきい値。
+function eventCap(ev,st){ const d=eventStepDefs(ev); if(!d.length)return 0; const i=Math.min(st.unlockedCount, d.length-1); return d[i].at; }
+// チャレンジが選べる状態か(ステップしきい値に到達＆未消化ステップが残る)
+function eventChallengeReady(ev,st){ const n=eventStepCount(ev); return n>0 && st.unlockedCount<n && st.progress>=eventCap(ev,st); }
+// 現在のチャレンジ対象曲(通常イベントのみ。周回コースは曲指定なし→null)
+function eventChallengeSong(ev,st){ if(eventIsLoop(ev))return null; const n=eventStepCount(ev); return st.unlockedCount<n ? eventUnlockSongs(ev)[st.unlockedCount] : null; }
+// 通常プレイの進捗獲得。ステップしきい値でゲージを止め、超過分はスタック。
+function addEventProgress(id, amt){
+  const ev=eventMetaById(id); if(!ev||!(amt>0))return;
+  const st=eventState(id); const n=eventStepCount(ev); const cap=eventCap(ev,st);
+  const room=Math.max(0, cap - st.progress); const add=Math.min(amt, room);
+  st.progress += add;
+  if(st.unlockedCount < n) st.stack += (amt - add);   // 超過はスタック(次ステップ/次周へ持ち越し)
+  eventSaveState(id, st);
+}
+// 進行値 = 100 × (達成率² + イベント値)。達成率は 0..1 の割合、イベント値(eventRate)は装備合算の生値。
+function eventGainFromPlay(ev, acc){
+  const A=Math.max(0,Math.min(100,+acc||0))/100;
+  const EV=equippedEventRate();
+  return Math.round(100 * (A*A + EV));
+}
+// 解禁チャレンジ成功: 対象曲を解禁し、スタックをゲージへ反映(新capで再キャップ)。解禁したbare idを返す。
+function eventChallengeCleared(id){
+  const ev=eventMetaById(id); if(!ev)return null;
+  const st=eventState(id); const defs=eventStepDefs(ev); const n=defs.length;
+  if(st.unlockedCount>=n) return null;
+  let result;
+  if(eventIsLoop(ev)){
+    // 周回コース: ステップ報酬を付与して次ステップへ。最終ステップ到達で1周→進捗ラップ(超過持ち越し)。
+    const step=defs[st.unlockedCount];
+    if(step&&step.reward) grantReward(step.reward);
+    result={loop:true, reward:step?step.reward:null, at:step?step.at:0};
+    st.unlockedCount += 1;
+    if(st.unlockedCount>=n){ st.unlockedCount=0; st.progress=Math.max(0, st.progress-eventMax(ev)); st.loops=(st.loops||0)+1; result.looped=true; result.loops=st.loops; }
+  }else{
+    const bare=defs[st.unlockedCount].song;
+    const so=songById('b:'+bare);
+    const isEventSong=!!(so && songSource(so)==='event');   // ソースがイベントの曲のみ解禁対象
+    if(isEventSong) setSongOwned('b:'+bare);                 // イベント曲を所持化(フリープレイに出る)
+    // 非イベント曲(既に所持)は解禁は行わず、ステージ進行だけ進める(中ボス枠)。
+    result={bare, unlocked:isEventSong};
+    st.unlockedCount += 1;
+  }
+  const s=st.stack; st.stack=0; eventSaveState(id, st);
+  if(s>0) addEventProgress(id, s);         // スタック解放(次ステップ/次周へ持ち越し)
+  return result;
+}
+// シリアルコードはイベントから独立(codes.json)。文字列↔報酬の1対1、入力で報酬付与。使用済みはプロファイルに記録。
+// デバッグモード有効化コード(変更可)。入力でデバッグモードON。
+const DEBUG_CODE='SYNCSCALE-DEV';
+function redeemEventCode(code){
+  code=String(code||'').trim(); if(!code)return {notfound:true};
+  if(DEBUG_BUILD && code.toLowerCase()===DEBUG_CODE.toLowerCase()){ localStorage.setItem(SK('rhythmDebug'),'1'); return {ok:true,debug:true}; }
+  for(const c of (CONTENT.codes||[])){
+    if(String(c.code).toLowerCase()===code.toLowerCase()){
+      // デバッグ有効化コード(codes.json で reward.type:"debug")。消費せず再入力可。
+      if(c.reward&&c.reward.type==='debug'){
+        if(!DEBUG_BUILD)return {notfound:true};
+        localStorage.setItem(SK('rhythmDebug'),'1'); return {ok:true,debug:true};
+      }
+      { const p=loadProfile(); const red=p.redeemedCodes||[];
+        if(red.map(x=>String(x).toLowerCase()).includes(String(c.code).toLowerCase()))return {used:true}; }
+      // 報酬が適用できない(曲/スキル等のidが不正・不存在)ならコードを消費しない。
+      if(!grantReward(c.reward))return {error:true, reward:c.reward};
+      // grantReward がプロファイル(通貨/アイテム/解禁)を更新済み。読み直してコードだけ追記・保存する
+      // (古いスナップショットを保存すると付与結果を上書きしてしまうため)。
+      { const p2=loadProfile(); p2.redeemedCodes=p2.redeemedCodes||[]; p2.redeemedCodes.push(c.code); saveProfile(p2); }
+      return {ok:true,reward:c.reward};
+    }
+  }
+  return {notfound:true};
+}
+
+// --- ショップ購入(通貨払い または チケット払い=換金) ---
+function canAfford(entry){ if(entry.pay)return itemCount(entry.pay.type)>=(entry.pay.amount||1); return getCurrency()>=(+entry.cost||0); }
+function priceLabel(entry){ if(entry.pay)return itemIcon(entry.pay.type)+' ×'+(entry.pay.amount||1); return curHTML(entry.cost); }
+function buyShop(entry){
+  if(entry.pay){ const amt=entry.pay.amount||1; if(itemCount(entry.pay.type)<amt)return false;
+    if(!grantReward(entry.reward))return false; addItem(entry.pay.type,-amt); return true; }
+  const cost=+entry.cost||0; if(getCurrency()<cost)return false;
+  if(!grantReward(entry.reward))return false; addCurrency(-cost); return true;
+}
+// --- イベントチケットのドロップ倍率(基本0.5、将来スキル/パートナーで加算) ---
+// --- 解禁状態 ---
+function unlockKey(id,diff){return id+'::'+diff;}
+function isDiffUnlocked(song,diff){ if(!song)return false; const d=song.diffs&&song.diffs[diff]; if(!d)return false;
+  if(!d.unlock)return true;                                   // unlock 指定が無ければ最初から解禁
+  return !!loadProfile().unlocks[unlockKey(song.id,diff)]; }
+function setUnlocked(id,diff){const p=loadProfile();const k=unlockKey(id,diff);const already=!!p.unlocks[k];p.unlocks[k]=true;saveProfile(p);if(!already)enqueueDiffUnlock(id,diff);}
+function unlockCost(song,diff){const d=song&&song.diffs&&song.diffs[diff];return (d&&d.unlock&&+d.unlock.cost)||0;}
+function payUnlock(song,diff){ const cost=unlockCost(song,diff); if(getCurrency()<cost)return false;
+  addCurrency(-cost); setUnlocked(song.id,diff); return true; }
+function ticketUnlock(song,diff){ if(getTickets()<=0)return false; addTickets(-1); setUnlocked(song.id,diff); return true; }
+
+/* ===== 解禁演出(ポップアップ) =====
+   どの画面でも、曲/難易度が新規解禁されたらガチャリザルト風のポップアップを出す。
+   楽曲解禁=その曲で初めて再生可能になった時 / 難易度解禁=既に遊べる曲へ難易度追加。
+   同tickの解禁は曲ごとにまとめ、複数曲は1クリックで順送り。スキップ/ESCで残りをリスト表示。 */
+let _unlockReady=false;      // ブート完了後のみ演出(初期化時の解禁では出さない)
+let _unlockBatch=null;       // 同一tickの解禁収集
+let _unlockQueue=[];         // 表示待ち(曲ごと)
+let _unlockShowing=false;
+function _diffPlayable(song,key){ return key==='Arcana'?arcanaUnlocked(song.id):isDiffUnlocked(song,key); }
+function _ensureUnlockBatch(){ if(_unlockBatch)return; _unlockBatch={map:new Map()}; setTimeout(_flushUnlockBatch,0); }
+function _batchEntry(songId){ _ensureUnlockBatch(); let e=_unlockBatch.map.get(songId);
+  if(!e){ e={diffs:new Set(),firstUnlock:false}; _unlockBatch.map.set(songId,e); } return e; }
+function enqueueDiffUnlock(songId,diffKey){
+  if(!_unlockReady)return; const song=songById(songId); if(!song)return;
+  const fresh=!_unlockBatch||!_unlockBatch.map.has(songId);
+  const e=_batchEntry(songId);
+  if(fresh){ const hadBefore=visibleDiffs(song).some(df=>df.key!==diffKey&&_diffPlayable(song,df.key)); e.firstUnlock=!hadBefore; }
+  e.diffs.add(diffKey);
+}
+function enqueueSongOwned(songId){
+  if(!_unlockReady)return; const song=songById(songId); if(!song)return;
+  const e=_batchEntry(songId); e.firstUnlock=true;
+  for(const df of visibleDiffs(song)) if(_diffPlayable(song,df.key)) e.diffs.add(df.key);
+}
+function _flushUnlockBatch(){
+  const b=_unlockBatch; _unlockBatch=null; if(!b)return;
+  for(const [songId,e] of b.map){ const song=songById(songId); if(!song)continue; const diffs=[...e.diffs]; if(!diffs.length)continue;
+    _unlockQueue.push({songId,diffs,firstUnlock:!!e.firstUnlock}); }
+  if(_unlockQueue.length&&!_unlockShowing)_showNextUnlock();
+}
+function _unlockOverlay(){ let bg=document.getElementById('unlockPop');
+  if(!bg){ bg=document.createElement('div'); bg.id='unlockPop'; bg.className='unlockbg'; document.body.appendChild(bg); } return bg; }
+function _diffBadges(song,diffs){
+  const order={Easy:0,Hard:1,Master:2,Arcana:3};
+  return diffs.slice().sort((a,b)=>(order[a]??9)-(order[b]??9)).map(k=>{
+    const d=song&&song.diffs&&song.diffs[k]; const lv=(d&&d.level!=null)?lvDisp(d.level):'?';
+    return `<span class="ulv" style="color:${diffColor(k)};border-color:${diffColor(k)}">${lv}</span>`; }).join('');
+}
+// アイテム獲得(通貨/各種晶石/チケット)をポップアップキューへ。_unlockReady 後のみ。
+function enqueueItem(itemKey, amount, head){
+  if(!_unlockReady)return; if(!ITEMS[itemKey])return;
+  _unlockQueue.push({kind:'item', itemKey, amount:+amount||0, head:head||null});
+  if(!_unlockShowing)_showNextUnlock();
+}
+function _showNextUnlock(){
+  if(!_unlockQueue.length){ _closeUnlockOverlay(); _unlockShowing=false; return; }
+  _unlockShowing=true;
+  const item=_unlockQueue[0]; const bg=_unlockOverlay();
+  const skipBtn=(_unlockQueue.length>1?`<button class="ulskip" id="ulSkip">以降をスキップ (ESC)</button>`:``);
+  if(item.kind==='item'){
+    const it=ITEMS[item.itemKey];
+    bg.innerHTML=`<div class="ulcard in" id="ulCard">`+
+      `<div class="ulhead">${esc(item.head||'アイテム獲得')}</div>`+
+      `<div class="ulitem">${itemIcon(item.itemKey,96)}</div>`+
+      `<div class="ultitle">${esc(it.label)}</div>`+
+      `<div class="ulbadges"><span class="ulamt">×${(+item.amount||0).toLocaleString('en-US')}</span></div>`+
+      skipBtn+`</div>`;
+  }else{
+    const song=songById(item.songId);
+    const jk=song?songAnyJacket(song):null;
+    const title=song?songTitle(song,'Master'):String(item.songId).replace(/^b:/,'');
+    const head=item.firstUnlock?'楽曲解禁':'難易度解禁';
+    bg.innerHTML=`<div class="ulcard in" id="ulCard">`+
+      `<div class="ulhead">${head}</div>`+
+      (jk?`<img class="uljk" src="${jk}" alt="">`:`<div class="uljk nojk"></div>`)+
+      `<div class="ultitle">${esc(title)}</div>`+
+      `<div class="ulbadges">${_diffBadges(song,item.diffs)}</div>`+
+      skipBtn+`</div>`;
+  }
+  bg.style.display='flex';
+  playSound('unlock');
+  bg.onclick=ev=>{ if(ev.target&&ev.target.id==='ulSkip')return; _advanceUnlock(); };
+  const sk=document.getElementById('ulSkip'); if(sk)sk.onclick=ev=>{ ev.stopPropagation(); _skipUnlocks(); };
+}
+function _advanceUnlock(){ _unlockQueue.shift(); _showNextUnlock(); }
+function _skipUnlocks(){ const rest=_unlockQueue.slice(); _unlockQueue.length=0; _renderUnlockList(rest); }
+function _renderUnlockList(items){
+  const bg=_unlockOverlay();
+  const rows=items.map(it=>{
+    if(it.kind==='item'){ const m=ITEMS[it.itemKey];
+      return `<div class="ulrow"><span class="ulname">${esc(m?m.label:it.itemKey)}</span><span class="ulrb">${itemIcon(it.itemKey)} ×${(+it.amount||0).toLocaleString('en-US')}</span></div>`; }
+    const s=songById(it.songId); const t=s?songTitle(s,'Master'):String(it.songId).replace(/^b:/,'');
+    return `<div class="ulrow"><span class="ulname">${esc(t)}</span><span class="ulrb">${_diffBadges(s,it.diffs)}</span></div>`; }).join('');
+  bg.innerHTML=`<div class="ulcard ullist in"><div class="ulhead">獲得一覧</div><div class="ulrows">${rows||'<div class="dim">なし</div>'}</div><button class="ulskip" id="ulClose">閉じる</button></div>`;
+  bg.style.display='flex'; playSound('unlock');
+  bg.onclick=()=>{ _closeUnlockOverlay(); _unlockShowing=false; };
+}
+function _closeUnlockOverlay(){ const bg=document.getElementById('unlockPop'); if(bg)bg.style.display='none'; }
+// ESC: 演出中は以降スキップ→リスト、リスト表示中は閉じる(他のESC処理より先に捕捉)
+window.addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return;
+  const bg=document.getElementById('unlockPop'); if(!bg||bg.style.display==='none')return;
+  e.preventDefault(); e.stopPropagation();
+  if(_unlockQueue.length)_skipUnlocks(); else { _closeUnlockOverlay(); _unlockShowing=false; }
+},true);
+function renderCurrency(){
+  const el=document.getElementById('curLine'); if(el)el.innerHTML=curHTML(getCurrency());
+  const d=document.getElementById('dbgCur'); if(d)d.innerHTML=curHTML(getCurrency());
+  const t=document.getElementById('dbgTicket'); if(t)t.innerHTML=itemAmtHTML('diffTicket',getTickets())+' / '+itemAmtHTML('eventTicket',getEventTickets())+' / '+itemAmtHTML('arcanaShard',itemCount('arcanaShard'));
+}
+
+// --- manifest(songs.json)から同梱曲を構築(譜面/音源は遅延取得) ---
+async function loadManifestSongs(){
+  try{
+    const res=await fetch(DATA_BASE+'songs.json',{cache:'no-cache'});
+    if(!res.ok)return [];
+    const mani=await res.json();
+    const list=Array.isArray(mani.songs)?mani.songs:[];
+    const n=list.length;
+    return list.map((m,i)=>{
+      const dir=DATA_BASE+'songs/'+m.id+'/';
+      const diffs={Easy:null,Hard:null,Master:null,Arcana:null};
+      for(const k of DIFF_KEYS){
+        const dm=m.diffs&&m.diffs[k];
+        if(dm&&dm.chart)diffs[k]={level:(dm.level!=null?dm.level:'-'),chartText:null,chartSrc:dir+dm.chart,best:null,unlock:dm.unlock||null,
+          // 難易度ごとの上書き(未指定は曲共通にフォールバック)
+          title:(dm.title!=null?dm.title:null), artist:(dm.artist!=null?dm.artist:null), charter:(dm.charter!=null?dm.charter:null),
+          jacketSrc:(dm.jacket?dir+dm.jacket:null), audioSrc:(dm.audio?dir+dm.audio:null), audioBuf:null};
+      }
+      return {id:'b:'+m.id, source:'bundled', acquire:(m.source||'free'),
+        title:m.title||m.id, artist:m.artist||'', charter:m.charter||'', illustrator:m.illustrator||'',
+        added:n-i, jacketSrc:m.jacket?dir+m.jacket:null, audioSrc:m.audio?dir+m.audio:null,
+        previewStart:(+m.previewStart||0), previewLength:(+m.previewLength||15000),
+        audioBuf:null, audioName:m.audio||null, diffs};
+    });
+  }catch(e){ console.warn('manifest 取得不可(ローカルHTTP未使用の可能性)',e); return []; }
+}
+// 難易度別メタの解決(難易度に指定があればそれ、無ければ曲共通にフォールバック)
+function diffMeta(s,diff){ return (s&&s.diffs&&s.diffs[diff])||null; }
+function songTitle(s,diff){ const d=diffMeta(s,diff); return (d&&d.title)||(s&&s.title)||''; }
+function songArtist(s,diff){ const d=diffMeta(s,diff); return (d&&d.artist)||(s&&s.artist)||''; }
+function songCharter(s,diff){ const d=diffMeta(s,diff); return (d&&d.charter)||(s&&s.charter)||''; }
+function songJacket(s,diff){ const d=diffMeta(s,diff); return (d&&d.jacketSrc)||(s&&s.jacketSrc)||null; }
+function songAudioSrc(s,diff){ const d=diffMeta(s,diff); return (d&&d.audioSrc)||(s&&s.audioSrc)||null; }
+// 難易度非依存の表示用ジャケット(ショップ等)。曲共通が無ければどれかの難易度から拾う
+function songAnyJacket(s){ if(!s)return null; if(s.jacketSrc)return s.jacketSrc;
+  for(const k of DIFF_KEYS){ const d=s.diffs&&s.diffs[k]; if(d&&d.jacketSrc)return d.jacketSrc; } return null; }
+// 難易度別音源を遅延取得・キャッシュ。難易度別srcがあれば d.audioBuf、無ければ曲共通 s.audioBuf
+async function ensureAudioBuf(s,diff){
+  if(!s)return null;
+  const d=diffMeta(s,diff);
+  if(d&&d.audioSrc){ if(!d.audioBuf){ try{ const r=await fetch(d.audioSrc,{cache:'no-cache'}); if(r.ok)d.audioBuf=await r.arrayBuffer(); }catch(e){console.warn('音源取得失敗',e);} } return d.audioBuf; }
+  if(!s.audioBuf && s.audioSrc){ try{ const r=await fetch(s.audioSrc,{cache:'no-cache'}); if(r.ok)s.audioBuf=await r.arrayBuffer(); }catch(e){console.warn('音源取得失敗',e);} }
+  return s.audioBuf;
+}
+
+let dbReady=false;
+function persistSong(s){ if(dbReady&&s&&s.source!=='bundled')DB.put('songs',s).catch(e=>console.warn('save失敗',e)); }
+let skins=[];   // 追加スキン {id,name,manifest,files:{name:ArrayBuffer}}
+async function initSongs(){
+  const ph=songs;   // 何も無い時のプレースホルダ
+  let userSongs=[];
+  try{ await DB.open(); dbReady=true; userSongs=await DB.getAll('songs'); skins=await DB.getAll('skins'); }
+  catch(e){ console.warn('IndexedDB 不可 — メモリのみで動作', e); }
+  userSongs.forEach(s=>{ if(!s.source)s.source='user'; });
+  migrateBestsToMap(userSongs);
+  const bundled=await loadManifestSongs();
+  songs=(userSongs.length||bundled.length)?[...userSongs,...bundled]:ph;
+  applyBests(songs,scoreView);
+  await loadContentDB();
+  if(!songById(selId))selId=songs.length?songs[0].id:null;
+  if(current==='select')renderAll();
+  _unlockReady=true;   // ブート完了後の解禁から演出を出す
+  claimLoginBonus();   // ログインボーナス(日付が更新されていればイベントチケット1枚)
+}
+// コンテンツDB(読み取り専用。id参照でつながる拡張可能なJSON群)
+const CONTENT={shop:[],partners:[],skills:[],noteskins:[],images:[],events:[],packs:[],sounds:{},credits:{},partnerCfg:{cost:3000,maxLevel:20,slotUnlocks:[1]}};
+async function fetchJsonObj(file){
+  try{ const r=await fetch(DATA_BASE+file,{cache:'no-cache'}); if(!r.ok)return {}; return await r.json(); }
+  catch(e){ return {}; }
+}
+async function fetchDB(file,key){ const j=await fetchJsonObj(file); return Array.isArray(j[key])?j[key]:[]; }
+async function loadContentDB(){
+  CONTENT.shop=await fetchDB('shop.json','shop');
+  const pj=await fetchJsonObj('partners.json');
+  CONTENT.partners=Array.isArray(pj.partners)?pj.partners:[];
+  CONTENT.partnerCfg={ cost:(pj.levelStep&&+pj.levelStep.cost)||3000,
+    base:(pj.levelStep&&+pj.levelStep.base)||0,
+    maxLevel:(pj.levelStep&&+pj.levelStep.maxLevel)||20, slotUnlocks:(pj.slotUnlocks||[1]) };
+  CONTENT.skills=await fetchDB('skills.json','skills');
+  CONTENT.noteskins=await fetchDB('noteskins.json','noteskins');
+  CONTENT.images=await fetchDB('images.json','images');
+  CONTENT.events=await fetchDB('events.json','events');
+  CONTENT.packs=await fetchDB('packs.json','packs');
+  CONTENT.codes=await fetchDB('codes.json','codes');
+  { const sj=await fetchJsonObj('sounds.json'); CONTENT.sounds=(sj&&typeof sj.sounds==='object'&&sj.sounds)?sj.sounds:(sj&&typeof sj==='object'?sj:{}); }
+  CONTENT.credits=await fetchJsonObj('credits.json');
+}
+/* ===== クレジット(credits.json から描画) ===== */
+function crLink(url,text){ if(!url)return esc(text||''); return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(text||url)}</a>`; }
+function renderCredits(){
+  const box=document.getElementById('creditsBody'); if(!box)return;
+  const c=CONTENT.credits||{}; let h='';
+  if(c.title)h+=`<div class="cr-title">${esc(c.title)}</div>`;
+  if(c.intro)h+=`<div class="cr-item">${esc(c.intro)}</div>`;
+  if(Array.isArray(c.songs)&&c.songs.length){
+    h+='<div class="cr-sec">楽曲</div>';
+    for(const s of c.songs){
+      h+='<div class="cr-song">';
+      h+=`<div class="cr-name">${esc(s.title||'(無題)')}</div>`;
+      const meta=[];
+      if(s.artist)meta.push('作曲：'+esc(s.artist));
+      if(s.album)meta.push('アルバム：'+esc(s.album));
+      if(s.illustrator)meta.push('ジャケット：'+esc(s.illustrator));
+      if(s.charter)meta.push('譜面：'+esc(s.charter));
+      if(meta.length)h+=`<div class="cr-meta">${meta.join('　/　')}</div>`;
+      if(s.license)h+=`<div class="cr-lic">ライセンス：${s.licenseUrl?crLink(s.licenseUrl,s.license):esc(s.license)}</div>`;
+      const links=[];
+      if(s.sourceUrl)links.push(crLink(s.sourceUrl, s.source||'配布元'));
+      if(s.illustratorUrl)links.push(crLink(s.illustratorUrl, (s.illustrator||'絵')+'のページ'));
+      if(links.length)h+=`<div class="cr-links">${links.join('')}</div>`;
+      if(s.note)h+=`<div class="cr-note">${esc(s.note)}</div>`;
+      h+='</div>';
+    }
+  }
+  for(const sec of (Array.isArray(c.sections)?c.sections:[])){
+    h+=`<div class="cr-sec">${esc(sec.title||'')}</div>`;
+    for(const it of (Array.isArray(sec.items)?sec.items:[])){
+      const lbl=it.label?(esc(it.label)+'：'):'';
+      h+=`<div class="cr-item">${lbl}${it.url?crLink(it.url,it.value||it.url):esc(it.value||'')}</div>`;
+    }
+  }
+  if(c.footer)h+=`<div class="cr-footer">${esc(c.footer)}</div>`;
+  box.innerHTML=h||'<div class="center-msg">クレジット情報がありません（credits.json）</div>';
+}
+/* ===== パートナー(所持/レベル/ステータス補間/装備) ===== */
+function partnerMetaById(id){return CONTENT.partners.find(p=>p.id===id);}
+function ownsPartner(id){return !!loadProfile().partners[id];}
+function partnerLevel(id){const p=loadProfile().partners[id];return p?p.level:0;}
+function partnerMax(){return CONTENT.partnerCfg.maxLevel||20;}
+// 次レベルまでに必要な経験値 = 切片(base) + 傾き(cost) × 現在Lv。1 EXP = 1ゴールド相当。
+function partnerLevelCost(lv){return (CONTENT.partnerCfg.base||0) + (CONTENT.partnerCfg.cost||3000)*Math.max(1,lv|0);}
+function partnerExp(id){ const pd=loadProfile().partners[id]; return pd?(+pd.exp||0):0; }
+// パートナー経験値を加算。必要分たまればレベルアップ(最大まで)。レベル報酬も付与。
+function addPartnerExp(id, amt){
+  const meta=partnerMetaById(id); if(!meta||!ownsPartner(id)||!(amt>0))return 0;
+  const prof=loadProfile(); const pd=prof.partners[id]; if(!pd)return 0;
+  pd.exp=(+pd.exp||0)+amt; const leveled=[];
+  while((pd.level||1)<partnerMax()){ const c=partnerLevelCost(pd.level||1);
+    if((pd.exp||0)>=c){ pd.exp-=c; pd.level=(pd.level||1)+1; leveled.push(pd.level||1); } else break; }
+  if((pd.level||1)>=partnerMax())pd.exp=0;   // 最大レベルは余剰破棄
+  saveProfile(prof);
+  for(const nl of leveled){ for(const rw of (meta.levelRewards||[])) if(rw.level===nl) grantReward(rw); }
+  return amt;
+}
+function slotCount(level){return (CONTENT.partnerCfg.slotUnlocks||[1]).filter(l=>level>=l).length;}
+function lerp(a,b,t){return a+(b-a)*t;}
+// パートナーの数値パラメータは シャード値(curMul) と イベント値(eventRate) の2つのみ。
+function partnerStatAt(meta,level){
+  const rows=((meta&&meta.stats)||[]).slice().sort((a,b)=>a.level-b.level);
+  const z={curMul:0,eventRate:0}; if(!rows.length)return z;
+  const pick=r=>({curMul:+r.curMul||0,eventRate:+r.eventRate||0});
+  if(level<=rows[0].level)return pick(rows[0]);
+  if(level>=rows[rows.length-1].level)return pick(rows[rows.length-1]);
+  for(let i=0;i<rows.length-1;i++){const a=rows[i],b=rows[i+1];
+    if(level>=a.level&&level<=b.level){const t=(level-a.level)/(b.level-a.level);
+      return {curMul:lerp(+a.curMul||0,+b.curMul||0,t),eventRate:lerp(+a.eventRate||0,+b.eventRate||0,t)};}}
+  return pick(rows[rows.length-1]);
+}
+function skillStatAt(meta,star){
+  const rows=((meta&&meta.stats)||[]).slice().sort((a,b)=>a.star-b.star);
+  const z={curMul:0,eventRate:0}; if(!rows.length)return z;
+  const pick=r=>({curMul:+r.curMul||0,eventRate:+r.eventRate||0});
+  if(star<=rows[0].star)return pick(rows[0]);
+  if(star>=rows[rows.length-1].star)return pick(rows[rows.length-1]);
+  for(let i=0;i<rows.length-1;i++){const a=rows[i],b=rows[i+1];
+    if(star>=a.star&&star<=b.star){const t=(star-a.star)/(b.star-a.star);
+      return {curMul:lerp(+a.curMul||0,+b.curMul||0,t),eventRate:lerp(+a.eventRate||0,+b.eventRate||0,t)};}}
+  return pick(rows[rows.length-1]);
+}
+// 装備中(相棒＋スキル)の合算ステータス
+// パートナーの固有スキルid(meta.unique が id文字列、または meta.uniqueId で指定)
+function partnerUniqueSkillId(meta){ return meta&&(typeof meta.unique==='string'?meta.unique:meta.uniqueId)||null; }
+const UNIQUE_UNLOCK_LV=3;   // 固有スキルはLv3で解禁
+function uniqueOn(id){ const p=loadProfile().partners[id]; return p? (p.uniqueOn!==false) : false; }  // 既定ON
+function uniqueActive(id){ const m=partnerMetaById(id); if(!m||!partnerUniqueSkillId(m))return false;
+  return partnerLevel(id)>=UNIQUE_UNLOCK_LV && uniqueOn(id); }
+function toggleUnique(id){ const p=loadProfile(), pd=p.partners[id]; if(!pd)return; const cur=pd.uniqueOn!==false; pd.uniqueOn=!cur; saveProfile(p); }
+function equippedStats(){
+  const prof=loadProfile(), eq=prof.equipped||{}; let curMul=0,eventRate=0;
+  const add=s=>{curMul+=(s.curMul||0);eventRate+=(s.eventRate||0);};
+  if(eq.partner&&prof.partners[eq.partner]){const m=partnerMetaById(eq.partner);
+    if(m){ add(partnerStatAt(m,prof.partners[eq.partner].level));
+      if(uniqueActive(eq.partner)){ const um=skillById(partnerUniqueSkillId(m)); if(um)add(skillStatAt(um,5)); } }}  // 固有スキルはLv3以上＋ON時
+  for(const sid of (eq.skills||[])){ if(!sid)continue; const sk=prof.skills[sid],m=skillById(sid);
+    if(sk&&m)add(skillStatAt(m,sk.star)); }
+  return {curMul,eventRate};
+}
+// 装備中のイベント率(%)合算。進行値計算に使う。
+function equippedEventRate(){ return equippedStats().eventRate||0; }
+// 装備スキル＋固有スキルが指定する体力ゲージレベル。最高値を採用、最高が同値2つ以上なら+1（上限5）
+function gaugeLevelsFromEquip(){
+  const prof=loadProfile(), eq=prof.equipped||{}; const arr=[];
+  for(const sid of (eq.skills||[])){ if(!sid)continue; const m=skillById(sid); if(m&&+m.gauge>0)arr.push(+m.gauge); }
+  if(eq.partner && uniqueActive(eq.partner)){ const pm=partnerMetaById(eq.partner); const um=pm&&skillById(partnerUniqueSkillId(pm)); if(um&&+um.gauge>0)arr.push(+um.gauge); }
+  return arr;
+}
+function effectiveGauge(){
+  const arr=gaugeLevelsFromEquip().sort((a,b)=>b-a);
+  if(!arr.length)return 0;
+  let top=arr[0]; if(arr.length>=2 && arr[1]===arr[0])top=top+1;   // 最高が同値2つ以上 → +1
+  return Math.min(5,top);
+}
+// 有効プレイ速度と記録モード。優先 0.8 < 1.1 < 1.3（高倍率が勝つ）
+function speedInfo(mods){
+  let mul=1, mode='normal';
+  if(mods.speed80){ mul=0.8; mode='slow'; }
+  if(mods.speed110){ mul=1.1; mode='trial'; }
+  if(mods.speed130){ mul=1.3; mode='trialkyo'; }
+  return {mul,mode};
+}
+const SPEED_LABEL={normal:'通常',slow:'Slow',trial:'スピードトライアル',trialkyo:'スピードトライアル【狂】'};
+// 次レベルまでに足りない経験値ぶんだけゴールドで補填(1EXP=1ゴールド)して即レベル+1。
+function partnerLevelUpGold(id){ const lv=partnerLevel(id); return Math.max(0, partnerLevelCost(lv)-partnerExp(id)); }
+function levelUpPartner(id){
+  const meta=partnerMetaById(id); if(!meta||!ownsPartner(id))return false;
+  if(partnerLevel(id)>=partnerMax())return false;
+  const need=partnerLevelUpGold(id); if(getCurrency()<need)return false;
+  if(need>0)addCurrency(-need);
+  { const prof=loadProfile(); const pd=prof.partners[id]; pd.level=(pd.level||1)+1; pd.exp=0; saveProfile(prof); }
+  const lv=partnerLevel(id);
+  for(const rw of (meta.levelRewards||[])) if(rw.level===lv) grantReward(rw);
+  return true;
+}
+function equipPartner(id){const prof=loadProfile();prof.equipped=prof.equipped||{};prof.equipped.partner=id;saveProfile(prof);}
+function equipSkill(slot,skillId){const prof=loadProfile();prof.equipped=prof.equipped||{};prof.equipped.skills=prof.equipped.skills||[];prof.equipped.skills[slot]=skillId||null;saveProfile(prof);}
+function ownedSkillIds(){return Object.keys(loadProfile().skills||{});}
+// 通貨報酬(game側で計算。装備ステータスを反映)
+function rewardRank(sc){return sc>=1010000?'MAX':sc>=1000000?'S+':sc>=990000?'S':sc>=970000?'A+':sc>=940000?'A':sc>=900000?'B':sc>=800000?'C':'D';}
+const REWARD_MULT={MAX:2.0,'S+':1.8,S:1.6,'A+':1.4,A:1.2,B:1.0,C:0.8,D:0.5};
+function computeReward(counts,score){
+  const c=counts||{}; const base=10+(c.gold||0)*0.01+(c.white||0)*0.005;
+  const rm=REWARD_MULT[rewardRank(score||0)]||1; const st=equippedStats(); const eventSongMult=1;
+  return Math.floor(base*rm*(1+st.curMul)*eventSongMult);   // シャード値(curMul)のみ。通貨加算は廃止
+}
+// 楽曲プレイのみの基礎入手数(パートナー/スキル無し)。表示の分離用
+function rewardBase(counts,score){
+  const c=counts||{}; const base=10+(c.gold||0)*0.01+(c.white||0)*0.005;
+  const rm=REWARD_MULT[rewardRank(score||0)]||1; return Math.floor(base*rm);
+}
+/* ===== イベント画面 ===== */
+let epId=null, epSelId=null, epDiff='Master';
+function rewardName2(rw){ return (typeof rewardName==='function')?rewardName(rw):(rw.type+' '+rw.id); }
+function renderEvents(){
+  const cur=document.getElementById('evCur'); if(cur)cur.innerHTML=curHTML(getCurrency());
+  const box=document.getElementById('evGrid'); if(!box)return; box.innerHTML='';
+  // コード入力カード
+  const cc=document.createElement('div'); cc.className='ev-codecard';
+  cc.innerHTML='<div style="font-weight:700">イベントコード入力</div>'+
+    '<input id="evCode" placeholder="コード" style="padding:7px 10px;background:#0d1119;color:var(--ink);border:1px solid var(--line2)">'+
+    '<button class="cta primary" id="evCodeBtn">適用</button><span class="muted small" id="evCodeMsg"></span>';
+  box.appendChild(cc);
+  cc.querySelector('#evCodeBtn').onclick=()=>{
+    const r=redeemEventCode(cc.querySelector('#evCode').value);
+    const msg=cc.querySelector('#evCodeMsg');
+    if(r.debug){ msg.textContent='デバッグモードを有効化しました'; }
+    else if(r.ok){ msg.textContent='受け取りました: '+rewardName2(r.reward); renderCurrency(); renderEvents(); }
+    else if(r.used)msg.textContent='使用済みのコードです';
+    else if(r.error)msg.textContent='報酬を適用できませんでした（codes.jsonの報酬id/typeを確認。コードは未消費）';
+    else msg.textContent='コードが見つかりません';
+  };
+  // イベントカード
+  for(const ev of CONTENT.events){
+    const loop=eventIsLoop(ev);
+    const st=eventState(ev.id); const usongs=eventUnlockSongs(ev); const max=eventMax(ev)||1; const pr=st.progress;
+    const jb=loop?null:(eventChallengeSong(ev,st)||usongs[usongs.length-1]); const s=jb?songById('b:'+jb):null;
+    const jkSrc=ev.jacket?imageAsset2(ev.jacket):(s?songAnyJacket(s):null);   // 専用ジャケット優先
+    const pct=Math.min(100,Math.round(pr/max*100));
+    const info=loop?`周回 ${st.loops||0}周　ステップ ${st.unlockedCount}/${eventStepCount(ev)}`:`解禁 ${st.unlockedCount} / ${usongs.length}`;
+    const card=document.createElement('div'); card.className='ev-card';
+    card.innerHTML=
+      `<div class="ev-banner">${ev.banner?`<img src="${imageAsset2(ev.banner)}" onerror="this.style.display='none'">`:''}`+
+        `${jkSrc?`<img class="ev-jk" src="${jkSrc}" onerror="this.style.display='none'">`:`<div class="ev-jk ph">${loop?'∞':'ジャケット'}</div>`}`+
+        `<div class="ev-t">${esc(ev.title||ev.id)}</div></div>`+
+      `<div class="ev-p"><div class="muted small">進捗 ${pct}%（${info}）</div><div class="ev-pbar"><div class="ev-pfill" style="width:${pct}%"></div></div></div>`;
+    card.onclick=()=>{ epId=ev.id; showScreen('eventpage'); };
+    box.appendChild(card);
+  }
+  if(!CONTENT.events.length){ const m=document.createElement('div'); m.className='muted'; m.textContent='開催中のイベントはありません'; box.appendChild(m); }
+}
+function imageAsset2(f){ return DATA_BASE+'images/'+f; }   // バナーも images/ 配下
+// イベント画面でその曲を表に出してよいか。所持済み、または現在到達中の解禁チャレンジ曲のみ表示。
+// それ以外(未到達の解禁曲)は ？？？ / NoSignal で完全秘匿する。
+function eventSongRevealed(ev, st, bare){
+  const so=songById('b:'+bare);
+  if(so && ownedSong(so)) return true;
+  return eventChallengeReady(ev,st) && eventChallengeSong(ev,st)===bare;
+}
+function renderEventPage(){
+  const ev=eventMetaById(epId);
+  if(!ev){ document.getElementById('epTitle').textContent='イベント'; return; }
+  document.getElementById('epTitle').textContent=ev.title||ev.id;
+  const st=eventState(ev.id);
+  const loop=eventIsLoop(ev);
+  const usongs=eventUnlockSongs(ev);
+  const defs=eventStepDefs(ev), n=defs.length, max=eventMax(ev);
+  const chReady=eventChallengeReady(ev,st), chBare=eventChallengeSong(ev,st);
+  // ジャケット: 周回コースは曲指定なし→プレースホルダ。通常は次のチャレンジ曲(未到達はNoSignal)。
+  { const jk=document.getElementById('epJacket');
+    const ph=jk&&jk.parentElement?jk.parentElement.querySelector('.ph'):null;
+    const setImg=src=>{ if(!jk)return; jk.style.display=''; jk.onerror=function(){ this.style.display='none'; if(ph){ ph.style.fontSize=''; ph.textContent=loop?'∞':'ジャケット'; } }; jk.src=src; if(ph){ ph.style.fontSize=''; ph.textContent=''; } };
+    const setPh=(content,px)=>{ if(jk){ jk.removeAttribute('src'); jk.style.display='none'; } if(ph){ ph.style.fontSize=px||''; if(px)ph.innerHTML=content; else ph.textContent=content; } };
+    const evJacket=ev.jacket?imageAsset2(ev.jacket):null;
+    if(evJacket){ setImg(evJacket); }                                   // イベント専用ジャケット画像を優先
+    else if(loop){ setPh(itemIcon('arcanaShard',120),'96px'); }         // 未指定の周回コースは晶石アイコン
+    else {
+      const jb=chBare||usongs[usongs.length-1];
+      const revealed=jb?eventSongRevealed(ev,st,jb):false;
+      const jso=(revealed&&jb)?songById('b:'+jb):null; const jsrc=jso?songAnyJacket(jso):null;
+      if(revealed&&jsrc) setImg(jsrc); else setPh(revealed?'ジャケット':'NoSignal');
+    } }
+  // 現在の相棒(立ち絵)を表示
+  { const eqp=loadProfile().equipped||{}; const m=eqp.partner?partnerMetaById(eqp.partner):null; const pn=document.getElementById('epPartner');
+    if(pn){ if(m&&m.chara){ pn.src=partnerAsset(m.chara); pn.style.display=''; pn.onerror=()=>{pn.style.display='none';}; } else pn.style.display='none'; } }
+  // ステップ一覧(周回=報酬マイルストーン / 通常=解禁曲)
+  if(loop){
+    document.getElementById('epRewards').innerHTML=defs.map((dd,i)=>{
+      const done=i<st.unlockedCount, isNext=(i===st.unlockedCount);
+      const mark=done?'✓':(isNext&&chReady?'★':'・');
+      const tag=done?'（受取済）':(isNext&&chReady?'（挑戦可）':'');
+      return `<div class="r${done?' done':''}">${mark} ${dd.at}: ${stepRewardLabel(dd.reward)}${tag}</div>`;
+    }).join('')||'<span class="muted">報酬なし</span>';
+  } else {
+    document.getElementById('epRewards').innerHTML=usongs.map((bare,i)=>{
+      const done=i<st.unlockedCount, isNext=(i===st.unlockedCount);
+      const revealed=eventSongRevealed(ev,st,bare);
+      const so=songById('b:'+bare);
+      const nm=revealed?(so?songTitle(so,'Master'):bare):'？？？';   // 未到達は秘匿
+      const mark=done?'✓':(isNext&&chReady?'★':'・');
+      const tag=done?'（楽曲クリア）':(isNext&&chReady?'（チャレンジ可）':'');
+      return `<div class="r${done?' done':''}">${mark} ${(i+1)*200}: ${esc(nm)}${tag}</div>`;
+    }).join('')||'<span class="muted">解禁曲なし</span>';
+  }
+  document.getElementById('epMult').textContent = loop
+    ? (`${st.loops||0}周クリア　ステップ ${st.unlockedCount} / ${n}`+(st.stack>0?`　保留中 +${st.stack}`:''))
+    : (n?(`解禁 ${st.unlockedCount} / ${n}`+(st.stack>0?`　保留中 +${st.stack}`:'')):'');
+  // 進捗バー(ステップしきい値のマーカー)
+  { const pr=st.progress, pct=max?Math.min(100,pr/max*100):0;
+    document.getElementById('epFill').style.width=pct+'%';
+    document.getElementById('epMarks').innerHTML=defs.map(dd=>`<span class="mk" style="left:${max?Math.min(100,dd.at/max*100):0}%">▼</span>`).join('');
+    document.getElementById('epProg').textContent='進捗 '+pr+' / '+max+(chReady?'（ポイント到達）':''); }
+  // 券投入ボタンは廃止。所持枚数を表示。
+  { const tk=document.getElementById('epUseTicket'); if(tk)tk.style.display='none'; }
+  { const tk=document.getElementById('epTk'); if(tk){ tk.innerHTML=itemAmtHTML('eventTicket',getEventTickets()); if(tk.parentElement)tk.parentElement.style.display=''; } }
+  // フェーズ: グラインド(進捗<しきい値)=所持曲・券1枚・進捗加算 / チャレンジ(到達)=券不要・パートナー無効・Lv3。
+  //   通常イベント: チャレンジは対象曲1曲。周回コース: 曲指定なし→所持曲から任意に挑戦。
+  let listBares, isCh;
+  const owned=songs.filter(x=>ownedSong(x)).map(x=>x.id.replace(/^b:/,''));
+  if(loop){ listBares=owned; isCh=chReady; }
+  else if(chReady && chBare){ listBares=[chBare]; isCh=true; }
+  else { listBares=owned; isCh=false; }
+  if(!listBares.includes(epSelId)){ epSelId=listBares.length?listBares[0]:null; }
+  epIsChallenge=isCh;
+  renderEventList(ev, listBares, isCh);
+  renderEventSide(ev, isCh);
+}
+// 周回コースのステップ報酬ラベル(アイコン付き)。
+function stepRewardLabel(rw){
+  if(!rw||!rw.type)return '—';
+  if(rw.type==='currency')   return itemIcon('currency')+' '+(+rw.id||0);
+  if(rw.type==='diffTicket')  return itemIcon('diffTicket')+' ×1';
+  if(rw.type==='eventTicket') return itemIcon('eventTicket')+' ×1';
+  if(rw.type==='arcanaShard') return itemIcon('arcanaShard')+' ×'+(+rw.id>0?+rw.id:1);
+  return esc((typeof rewardName==='function')?rewardName(rw):(rw.type+' '+rw.id));
+}
+// イベント内でその曲・難易度が(通常プレイとして)可能か
+function eventPlayable(s, diff){
+  if(!s||!s.diffs[diff])return false;
+  if(diff==='Arcana' && !arcanaUnlocked(s.id))return false;
+  return ownedSong(s) && isDiffUnlocked(s,diff);
+}
+function renderEventList(ev, bares, isCh){
+  const box=document.getElementById('epList'); if(!box)return; box.innerHTML='';
+  const loop=eventIsLoop(ev);
+  const targetStyle=isCh&&!loop;   // 通常イベントのチャレンジは単一対象曲スタイル。周回は所持曲から任意に挑戦。
+  if(!bares.length){ box.innerHTML='<div class="muted" style="padding:8px">'+(isCh?'挑戦できる楽曲がありません':'解禁済みの楽曲がありません')+'</div>'; return; }
+  for(const bare of bares){
+    const s=songById('b:'+bare); const d=s?s.diffs[epDiff]:null;
+    const row=document.createElement('button'); const sel=(epSelId===bare);
+    row.className='song'+(sel?' sel':'')+((targetStyle||(loop&&isCh))?' ev-challenge':'')+((!targetStyle&&!d)?' dim':'');
+    if(targetStyle){
+      row.innerHTML=`<div class="lv" style="color:#ffb14e">解禁</div>`+
+        `<div><div class="ti">${esc(s?songTitle(s,'Master'):bare)} <span style="color:#ffb14e;font-size:11px">[解禁チャレンジ]</span></div><div class="ar">パートナー無効・Lv3ゲージ固定・Failせず完走</div></div>`+
+        `<div class="sc"></div>`;
+    }else{
+      const rank=(d&&d.best)?d.best.rank:'-', score=(d&&d.best)?d.best.score:0;
+      const badge=(loop&&isCh)?' <span style="color:#ffb14e;font-size:11px">[挑戦]</span>':'';
+      row.innerHTML=`<div class="lv">${d?lvDisp(d.level):'-'}</div>`+
+        `<div><div class="ti">${esc(songTitle(s,epDiff))}${badge}</div><div class="ar">${esc(songArtist(s,epDiff))}</div></div>`+
+        `<div class="sc"><span class="rk" style="color:${rankColor(rank)}">${rank==='-'?'':rank}</span><span class="num">${score.toLocaleString('en-US')}</span></div>`;
+    }
+    row.onclick=()=>{ epSelId=bare; startPreview(songById('b:'+bare), epDiff); renderEventPage(); };
+    box.appendChild(row);
+  }
+}
+function renderEventSide(ev, isCh){
+  const box=document.getElementById('epSide'); if(!box)return;
+  const s=songById('b:'+(epSelId||''));
+  if(!s){ box.innerHTML='<div class="muted" style="padding:12px">'+(isCh?'解禁対象がありません':'選択できる楽曲がありません')+'</div>'; return; }
+  if(epDiff==='Arcana' && !arcanaSelectable(s)) epDiff='Master';
+  const tabs=visibleDiffs(s).map(df=>{
+    const dd=s?s.diffs[df.key]:null;
+    if(df.key==='Arcana' && s && arcanaExists(s) && !arcanaUnlocked(s.id)){
+      return `<button class="difftab arclocked" style="--tc:${df.color}"><div class="dl">ARCANA</div><div class="dn">?</div><div class="arctip">解禁率 <b>${arcanaRate(s.id)}%</b></div></button>`;
+    }
+    return `<button class="difftab${df.key===epDiff?' act':''}${dd?'':' dim'}" data-d="${df.key}" style="--tc:${df.color}"><div class="dl">${df.label}</div><div class="dn">${dd?lvDisp(dd.level):'-'}</div></button>`;
+  }).join('');
+  const d=s?s.diffs[epDiff]:null;
+  const loop=eventIsLoop(ev);
+  const chName=loop?'周回チャレンジ':'解禁チャレンジ';
+  // チャレンジは所持不問(譜面があれば可)。通常は所持＋難易度解禁が必要。
+  const playable = isCh ? !!(s && d) : eventPlayable(s, epDiff);
+  const note = isCh
+    ? `<div class="pmeta" style="color:#ffb14e">${chName}：パートナー無効・体力ゲージLv3固定・Failせず完走（券不要）</div>`
+    : `<div class="pmeta">通常プレイで進行値を獲得（${itemIcon('eventTicket')}1枚）</div>`;
+  const btn = isCh ? (loop?'挑戦▶':'解禁▶') : '▶';
+  box.innerHTML=
+    `<div class="difftabs-h">${tabs}</div>`+
+    `<div class="props"><div class="scoreline"><span class="badge">${d?lvDisp(d.level):'-'}</span>`+
+      `<span class="bigscore">${d&&d.best?`<span style="color:${rankColor(d.best.rank)};font-weight:800">${d.best.rank}</span> ${d.best.score.toLocaleString('en-US')}`:'<span class="muted">未記録</span>'}</span></div>`+
+      `<div class="ptitle">${s?esc(songTitle(s,epDiff)):'—'}</div>${note}`+
+      `<div class="startrow"><div class="grow"></div><button class="startbtn" id="epStart" title="${isCh?chName:'プレイ'}"${playable?'':' disabled style="opacity:.4"'}>${btn}</button></div></div>`;
+  box.querySelectorAll('.difftab[data-d]').forEach(b=>b.onclick=()=>{ epDiff=b.dataset.d; renderEventPage(); });
+  const stbtn=document.getElementById('epStart'); if(stbtn&&playable)stbtn.onclick=()=>{
+    if(!isCh){ if(getEventTickets()<1){ alert('イベントチケットが足りません（通常プレイに1枚必要）'); return; } }   // 通常は1枚必要(消費は指置きチェック通過後)・チャレンジは無消費
+    selId='b:'+epSelId; activeDiff=epDiff; playFromEvent=epId; playFromEventChallenge=isCh; goPlay();
+  };
+}
+/* ===== パートナー画面 ===== */
+let pnSelId=null;
+function renderAvatar(){
+  const av=document.querySelector('#select .avatar'); if(!av)return;
+  const eq=loadProfile().equipped||{}; let src=null;
+  if(eq.icon){ const im=imageById(eq.icon); if(im)src=imageAsset(im.file); }        // 選択アイコン優先
+  if(!src){ const m=eq.partner?partnerMetaById(eq.partner):null; if(m&&m.icon)src=partnerAsset(m.icon); }  // 既定は相棒
+  if(src){ av.style.backgroundImage=`url("${src}")`; av.style.backgroundSize='cover'; av.style.backgroundPosition='center'; }
+  else av.style.backgroundImage='';
+}
+function renderIconPicker(){
+  const sel=document.getElementById('s_icon'); if(!sel)return;
+  const cur=loadProfile().equipped.icon||'partner';
+  let html='<option value="partner">相棒のアイコン（既定）</option>';
+  for(const im of CONTENT.images){ if(im.type==='icon' && (hasUnlock('icon',im.id)||hasUnlock('icon',im.file)))
+    html+=`<option value="${im.id}">${esc(im.id)}</option>`; }
+  sel.innerHTML=html; sel.value=cur; if(sel.value!==cur)sel.value='partner';
+}
+document.getElementById('s_icon').addEventListener('change',e=>{
+  const p=loadProfile(); p.equipped.icon=(e.target.value==='partner'?null:e.target.value); saveProfile(p); renderAvatar();
+});
+function rewardName(rw){
+  if(rw.type==='song'){const s=songById('b:'+rw.id);return '楽曲 '+(s?s.title:rw.id);}
+  if(rw.type==='partner'){const p=partnerMetaById(rw.id);return 'パートナー '+(p?p.name:rw.id);}
+  if(rw.type==='skill'){const k=skillById(rw.id);return 'スキル '+(k?k.name:rw.id);}
+  if(rw.type==='noteskin'){const n=noteskinById(rw.id);return 'ノーツスキン '+(n?n.name:rw.id);}
+  if(rw.type==='icon')return 'アイコン '+rw.id;
+  if(rw.type==='diffTicket')return itemLabel('diffTicket')+' ×1';
+  if(rw.type==='eventTicket')return itemLabel('eventTicket')+' ×1';
+  if(rw.type==='arcanaShard')return itemLabel('arcanaShard')+' ×'+(+rw.id>0?+rw.id:1);
+  if(rw.type==='currency')return fmtCur(+rw.id||0);
+  return rw.type+' '+rw.id;
+}
+const MOD_LABEL={gauge:'HPゲージ',mirror:'ミラー',judgeMeter:'判定メーター',statsPanel:'統計表示',comboDetail:'コンボ詳細',scoreMode:'スコア表示',failAtZero:'ゲージ0失敗',showBest:'ベスト表示'};
+function modLabel(k){return MOD_LABEL[k]||k;}
+function skillStatsText(meta,star){ const s=skillStatAt(meta,star);
+  return `シャード値 +${s.curMul.toFixed(2)} / イベント値 +${s.eventRate.toFixed(2)}`; }
+function skillTipText(meta,star){
+  let t=(meta.desc||'')+'\n\n';
+  if(meta.unique)t+='【固有スキル】相棒時つねに発動\n';
+  if(meta.mod)t+='効果: プレイ修飾子「'+modLabel(meta.mod)+'」ON\n';
+  t+='☆'+star+': '+skillStatsText(meta,star);
+  if(!meta.unique&&star<5)t+='\n最大☆5: '+skillStatsText(meta,5);
+  return t;
+}
+// スキル装備は「相棒(equipped.partner)」の枠に対して行う
+function isSkillEquipped(sid){ const prof=loadProfile(),pid=prof.equipped.partner; if(!pid)return false;
+  const slots=slotCount(partnerLevel(pid)); return (prof.equipped.skills||[]).slice(0,slots).includes(sid); }
+function toggleEquipSkill(sid){ const prof=loadProfile(),pid=prof.equipped.partner; if(!pid)return false;
+  const slots=slotCount(partnerLevel(pid)); prof.equipped.skills=prof.equipped.skills||[]; const arr=prof.equipped.skills;
+  const idx=arr.findIndex((x,i)=>i<slots&&x===sid);
+  if(idx>=0){ arr[idx]=null; saveProfile(prof); return true; }
+  for(let i=0;i<slots;i++){ if(!arr[i]){ arr[i]=sid; saveProfile(prof); return true; } }
+  return false;   // 空き枠なし
+}
+function renderPartner(){
+  const cur=document.getElementById('pnCur'); if(cur)cur.innerHTML=curHTML(getCurrency());
+  const owned=Object.keys(loadProfile().partners||{});
+  if(!owned.includes(pnSelId))pnSelId=owned[0]||null;
+  renderPartnerDetail(); renderPartnerGrid(); renderSkillGrid();
+}
+function renderPartnerGrid(){
+  const box=document.getElementById('pnPartnerGrid'); if(!box)return; box.innerHTML='';
+  const prof=loadProfile(); const owned=Object.keys(prof.partners||{});
+  if(!owned.length){ box.innerHTML='<div class="muted">パートナー未所持（ショップ／イベントで解禁）</div>'; return; }
+  for(const id of owned){ const m=partnerMetaById(id),lv=partnerLevel(id),eq=prof.equipped.partner===id;
+    const card=document.createElement('div'); card.className='shop-card'+(id===pnSelId?' sel':''); card.style.cursor='pointer';
+    card.innerHTML=`<div class="card-img"><span class="ph">キャラアイコン</span>${m&&m.icon?`<img src="${partnerAsset(m.icon)}" onerror="this.style.display='none'">`:''}</div>`+
+      `<div class="ct">${esc(m?m.name:id)}${eq?' ★':''}</div><div class="cs">Lv ${lv} / ${partnerMax()}</div>`;
+    card.onclick=()=>{ pnSelId=id; renderPartner(); };
+    box.appendChild(card); }
+}
+function renderSkillGrid(){
+  const box=document.getElementById('pnSkillGrid'); if(!box)return; box.innerHTML='';
+  const prof=loadProfile(); const owned=Object.keys(prof.skills||{}); const hasP=!!prof.equipped.partner;
+  if(!owned.length){ box.innerHTML='<div class="muted">スキル未所持（レベル報酬／ショップで入手）</div>'; return; }
+  for(const sid of owned){ const m=skillById(sid),star=prof.skills[sid].star,dupes=prof.skills[sid].dupes||0;
+    const card=document.createElement('div'); card.className='shop-card has-tip';
+    card.innerHTML=`<div class="ct">${esc(m?m.name:sid)} <span style="color:#ffe082">☆${star}</span>${dupes>0?` <span style="color:#7fd0ff">重複×${dupes}</span>`:''}</div>`+
+      `<div class="cs">${m?skillStatsText(m,star):''}</div><div class="buy" style="flex-direction:column;gap:6px"></div>`;
+    if(m){ const tip=skillTipText(m,star);
+      card.addEventListener('mouseenter',()=>showTip(tip,card));
+      card.addEventListener('mouseleave',()=>{ if(!tipPinned)hideTip(); });
+      card.addEventListener('click',ev=>{ if(ev.target.closest('.buy'))return; tipPinned=!tipPinned; if(tipPinned)showTip(tip,card); else hideTip(); }); }
+    const buyDiv=card.querySelector('.buy');
+    const btn=document.createElement('button'); btn.className='cta';
+    if(!hasP){ btn.textContent='要相棒'; btn.disabled=true; btn.style.opacity='0.45'; }
+    else if(isSkillEquipped(sid))btn.textContent='外す';
+    else btn.textContent='装備';
+    btn.onclick=()=>{ if(!hasP)return; if(!toggleEquipSkill(sid))alert('スキル枠が空いていません'); renderPartner(); };
+    buyDiv.appendChild(btn);
+    if(dupes>0){ const sell=document.createElement('button'); sell.className='cta'; sell.innerHTML='売却 (+'+curHTML(1000)+')';
+      sell.onclick=()=>{ if(sellSkillDupe(sid))renderPartner(); }; buyDiv.appendChild(sell); }
+    box.appendChild(card); }
+}
+function renderPartnerDetail(){
+  const box=document.getElementById('pnDetail'), id=pnSelId;
+  if(!id){ box.innerHTML='<div class="muted" style="padding:8px">パートナーを所持していません。ショップ／イベントで解禁してください。</div>'; return; }
+  const m=partnerMetaById(id);
+  if(!m){ box.innerHTML='<div class="muted">partners.json に未定義のパートナーです</div>'; return; }
+  const prof=loadProfile(), lv=partnerLevel(id), base=partnerStatAt(m,lv);
+  const eq=prof.equipped.partner===id, maxed=lv>=partnerMax();
+  const expCost=partnerLevelCost(lv), exp=partnerExp(id), need=partnerLevelUpGold(id), canLv=!maxed&&getCurrency()>=need;
+  // 相棒時は 基礎値(レベル) + スキル増加(固有＋装備) を分けて表示
+  const es=eq?equippedStats():base;
+  const bonus={curMul:es.curMul-base.curMul, eventRate:es.eventRate-base.eventRate};
+  const stLine=`<span>シャード値 <b>${base.curMul.toFixed(2)}+${bonus.curMul.toFixed(2)}</b></span>`+
+    `<span>イベント値 <b>${base.eventRate.toFixed(2)}+${bonus.eventRate.toFixed(2)}</b></span>`;
+  const uid=partnerUniqueSkillId(m), um=uid&&skillById(uid);
+  const rew=(m.levelRewards||[]).slice().sort((a,b)=>a.level-b.level).map(rw=>{
+    const done=lv>=rw.level; return `<div class="rw${done?' done':''}">${done?'✓':'・'} Lv${rw.level}: ${esc(rewardName(rw))}</div>`; }).join('');
+  let slotHtml;
+  if(eq){ const slots=slotCount(lv), arr=(prof.equipped.skills||[]); const parts=[];
+    for(let i=0;i<slots;i++){ const sid=arr[i], sm=sid&&skillById(sid);
+      parts.push(`<span class="slotchip">${sid?esc(sm?sm.name:sid):'空き'}${sid?` <button class="linkbtn" data-un="${i}">外す</button>`:''}</span>`); }
+    slotHtml=parts.join('')||'<span class="muted">枠なし</span>';
+  } else slotHtml='<span class="muted">「相棒にする」とスキルを装備できます</span>';
+  // 固有スキル枠
+  let uniqueHtml;
+  if(!uid)uniqueHtml='<div class="uniquebox muted">固有スキルなし</div>';
+  else if(!um)uniqueHtml=`<div class="uniquebox"><b>固有スキル</b> ${esc(uid)}（skills.json未定義）</div>`;
+  else if(lv<UNIQUE_UNLOCK_LV)uniqueHtml=`<div class="uniquebox"><b>固有スキル</b> ${esc(um.name)} <span class="muted">（Lv${UNIQUE_UNLOCK_LV}で解禁）</span></div>`;
+  else{ const on=uniqueOn(id);
+    uniqueHtml=`<div class="uniquebox"><b>固有スキル</b> ${esc(um.name)} <button class="cta" id="pnUniqueTgl" style="${on?'':'opacity:.6'}">${on?'ON':'OFF'}</button>`+
+      `<div class="muted" style="font-size:12px;margin-top:4px">${esc(um.desc||'')}<br>${skillStatsText(um,5)}${um.mod?(' ／ 効果: '+modLabel(um.mod)):''}</div></div>`; }
+  box.innerHTML=
+    `<div class="chara">${m.chara?`<img src="${partnerAsset(m.chara)}" onerror="this.style.display='none'">`:'立ち絵'}</div>`+
+    `<div class="pninfo"><h2>${esc(m.name)}${eq?' <span style="color:var(--acc);font-size:14px">★相棒</span>':''}</h2><div class="muted">Lv ${lv} / ${partnerMax()}${maxed?'':`　EXP ${Math.floor(exp).toLocaleString('en-US')} / ${expCost.toLocaleString('en-US')}`}</div>`+
+      ((m.designer||m.illustrator)?`<div class="muted" style="font-size:12px">${m.designer?('キャラデザイン：'+esc(m.designer)):''}${(m.designer&&m.illustrator)?'　':''}${m.illustrator?('イラスト：'+esc(m.illustrator)):''}</div>`:'')+
+      `<div class="pnstat">${stLine}</div>`+
+      (eq?'<div class="muted" style="font-size:12px;margin-top:-4px">表示: 基礎値(レベル) ＋ スキル増加(固有・装備)</div>':'')+
+      ((eq && effectiveGauge()>=1)?`<div style="color:#ff9a5a;font-size:13px;margin-top:4px">体力ゲージ Lv${effectiveGauge()}（ゲージ0で失敗）</div>`:'')+
+      uniqueHtml+
+      `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">`+
+        `<button class="cta" id="pnLvUp"${canLv?'':' disabled'} style="${canLv?'':'opacity:.45'}">${maxed?'最大レベル':('レベルアップ '+curHTML(need))}</button>`+
+        `<button class="cta" id="pnEquip"${eq?' disabled':''}>${eq?'相棒に設定中':'相棒にする'}</button></div>`+
+      `<h3 style="margin:10px 0 4px;font-size:14px">スキルスロット</h3><div class="slotrow">${slotHtml}</div>`+
+      `<div class="pnrew"><h3 style="margin:12px 0 4px;font-size:14px">レベル報酬</h3>${rew||'<span class="muted">なし</span>'}</div></div>`;
+  const up=document.getElementById('pnLvUp'); if(up)up.onclick=()=>{ if(levelUpPartner(id))renderPartner(); else alert('通貨が足りません'); };
+  const eb=document.getElementById('pnEquip'); if(eb)eb.onclick=()=>{ equipPartner(id); renderPartner(); renderAvatar(); };
+  const utg=document.getElementById('pnUniqueTgl'); if(utg)utg.onclick=()=>{ toggleUnique(id); renderPartner(); };
+  box.querySelectorAll('.linkbtn[data-un]').forEach(b=>{ b.onclick=()=>{ const p=loadProfile(); (p.equipped.skills=p.equipped.skills||[])[+b.dataset.un]=null; saveProfile(p); renderPartner(); }; });
+}
+// コンテンツ参照 & 素材パス
+function partnerById(id){return CONTENT.partners.find(p=>p.id===id);}
+function skillById(id){return CONTENT.skills.find(s=>s.id===id);}
+function noteskinById(id){return CONTENT.noteskins.find(s=>s.id===id);}
+function imageById(id){return CONTENT.images.find(i=>i.id===id);}
+function partnerAsset(f){return f?DATA_BASE+'images/'+f:null;}   // 立ち絵/アイコン/背景は images/ に配置
+function skinAsset(f){return f?DATA_BASE+'skins/'+f:null;}
+function imageAsset(f){return f?DATA_BASE+'images/'+f:null;}
+function hasUnlock(type,id){return !!loadProfile().unlocks[type+':'+id];}
+// リワード → 表示情報に解決
+function resolveReward(rw){
+  const info={img:null,imgLabel:'準備中',title:rw.id,sub:'',levels:null,owned:false,repeatable:false};
+  if(rw.type==='song'){ const s=songById('b:'+rw.id); info.title=s?s.title:rw.id; info.sub=s?(s.artist||''):'';
+    info.img=s?songAnyJacket(s):null; info.imgLabel='ジャケット'; info.owned=s?ownedSong(s):false; info.levels=s?s.diffs:null; }
+  else if(rw.type==='pack'){ const pk=packById(rw.id); info.title=pk?pk.title:rw.id; info.sub='';
+    const first=pk&&pk.songs&&pk.songs[0]?songById('b:'+pk.songs[0]):null; info.img=first?songAnyJacket(first):null;
+    info.imgLabel='ジャケット'; info.owned=packOwned(rw.id); }
+  else if(rw.type==='partner'){ const p=partnerById(rw.id); info.title=p?p.name:rw.id; info.img=p?partnerAsset(p.icon):null;
+    info.imgLabel='キャラアイコン'; info.owned=hasUnlock('partner',rw.id); }
+  else if(rw.type==='skill'){ const k=skillById(rw.id); info.title=k?k.name:rw.id; info.sub=k?(k.desc||''):'';
+    info.imgLabel='スキル'; info.repeatable=true; }
+  else if(rw.type==='noteskin'){ const n=noteskinById(rw.id); info.title=n?n.name:rw.id; info.img=n?skinAsset(n.image):null;
+    info.imgLabel='ノーツスキン'; info.owned=hasUnlock('noteskin',rw.id); }
+  else if(rw.type==='icon'){ const im=imageById(rw.id); info.title=im?im.id:rw.id; info.img=im?imageAsset(im.file):null;
+    info.imgLabel='アイコン'; info.owned=hasUnlock('icon',rw.id); }
+  else if(rw.type==='diffTicket'){ info.title=itemLabel('diffTicket'); info.sub='×1'; info.imgLabel='晶石'; info.repeatable=true; }
+  else if(rw.type==='eventTicket'){ info.title=itemLabel('eventTicket'); info.sub='×1'; info.imgLabel='チケット'; info.repeatable=true; }
+  else if(rw.type==='arcanaShard'){ info.title=itemLabel('arcanaShard'); info.sub='×'+(+rw.id>0?+rw.id:1); info.imgLabel='晶石'; info.repeatable=true; }
+  else if(rw.type==='currency'){ info.title=fmtCur(+rw.id||0); info.imgLabel='通貨'; info.repeatable=true; }
+  info.hasImg=['song','pack','partner','noteskin','icon'].includes(rw.type);   // スキル/消費アイテムは画像なし
+  return info;
+}
+const SHOP_SECTIONS=[
+  {label:'楽曲パック', types:['pack']},
+  {label:'楽曲',      types:['song']},
+  {label:'パートナー', types:['partner']},
+  {label:'スキル',    types:['skill']},
+  {label:'ノーツスキン',types:['noteskin']},
+  {label:'アイコン',  types:['icon']},
+  {label:'消費アイテム',types:['diffTicket','eventTicket','currency']},
+];
+function shopCard(e){
+  const info=resolveReward(e.reward);
+  const card=document.createElement('div'); card.className='shop-card';
+  // ショップでは Arcana のレベルは[?]でマスク(存在は示すが実態は伏せる)
+  const levelsHtml = info.levels
+    ? '<div class="lv">'+DIFFS.map(df=>{const d=info.levels[df.key]; if(!d)return '';
+        const txt=(df.key==='Arcana')?'?':lvDisp(d.level);
+        return `<span style="color:${df.color}">${txt}</span>`;}).join('')+'</div>'
+    : '';
+  const imgHtml = info.hasImg
+    ? `<div class="card-img"><span class="ph">${esc(info.imgLabel)}</span>`+
+        (info.img?`<img src="${info.img}" alt="" onerror="this.style.display='none'">`:'')+`</div>`
+    : '';
+  card.innerHTML=
+    imgHtml+
+    `<div class="ct">${esc(info.title)}</div>`+
+    `<div class="cs">${esc(info.sub||'')}</div>`+
+    levelsHtml+
+    `<div class="buy"></div>`;
+  // スキルは説明文、楽曲パックは収録曲(曲名／作曲者)をポップアップ(ホバー / クリックで固定)
+  let tipText='';
+  if(e.reward.type==='skill' && info.sub) tipText=info.sub;
+  else if(e.reward.type==='pack'){ const pk=packById(e.reward.id);
+    if(pk && pk.songs) tipText='【収録曲】\n'+pk.songs.map(sid=>{ const so=songById('b:'+sid);
+      return so?(songTitle(so,'Master')+'／'+(songArtist(so,'Master')||'')):('？？？（'+sid+'）'); }).join('\n'); }
+  else if(e.reward.type==='partner'){ const pm=partnerMetaById(e.reward.id);
+    if(pm){ const parts=[];
+      const uid=partnerUniqueSkillId(pm), um=uid&&skillById(uid);
+      if(um) parts.push('【固有スキル】\n'+um.name+(um.desc?('\n'+um.desc):'')+'\n'+skillStatsText(um,5)+(um.mod?(' ／ 効果: '+modLabel(um.mod)):''));
+      const rews=(pm.levelRewards||[]).slice().sort((a,b)=>(+a.level||0)-(+b.level||0)).map(rw=>'Lv'+rw.level+': '+rewardName(rw));
+      if(rews.length) parts.push('【レベル報酬】\n'+rews.join('\n'));
+      tipText=parts.join('\n\n'); } }
+  if(tipText){
+    card.classList.add('has-tip');
+    card.addEventListener('mouseenter',()=>showTip(tipText,card));
+    card.addEventListener('mouseleave',()=>{ if(!tipPinned)hideTip(); });
+    card.addEventListener('click',ev=>{ if(ev.target.closest('.buy'))return;
+      tipPinned=!tipPinned; if(tipPinned)showTip(tipText,card); else hideTip(); });
+  }
+  const buy=document.createElement('button'); buy.className='cta';
+  if(info.owned){ buy.textContent='入手済み'; buy.disabled=true; }
+  else{ const enough=canAfford(e);
+    buy.innerHTML=priceLabel(e); buy.disabled=!enough; buy.style.opacity=enough?'':'0.45';
+    buy.onclick=()=>{ if(buyShop(e))renderShop(); else alert(e.pay?(itemLabel(e.pay.type)+'が足りません'):'通貨が足りません'); }; }
+  card.querySelector('.buy').appendChild(buy);
+  return card;
+}
+// スキル説明のポップアップ
+let tipPinned=false;
+function tipEl(){ let t=document.getElementById('shopTip');
+  if(!t){ t=document.createElement('div'); t.id='shopTip'; document.body.appendChild(t); } return t; }
+function showTip(text,anchor){
+  const t=tipEl(); t.textContent=text; t.style.display='block';
+  const r=anchor.getBoundingClientRect();
+  let x=r.left, y=r.bottom+8;
+  if(x+t.offsetWidth>window.innerWidth-8)x=window.innerWidth-8-t.offsetWidth;
+  if(x<8)x=8;
+  if(y+t.offsetHeight>window.innerHeight-8)y=r.top-8-t.offsetHeight;
+  t.style.left=x+'px'; t.style.top=Math.max(8,y)+'px';
+}
+function hideTip(){ const t=document.getElementById('shopTip'); if(t)t.style.display='none'; }
+document.addEventListener('click',ev=>{
+  if(tipPinned && !ev.target.closest('.has-tip') && ev.target.id!=='shopTip'){ tipPinned=false; hideTip(); }
+});
+function renderShop(){
+  tipPinned=false; hideTip();
+  renderCurrency();
+  const cur=document.getElementById('shopCur');
+  if(cur)cur.innerHTML=`${curHTML(getCurrency())}　${itemAmtHTML('diffTicket',getTickets())}　${itemAmtHTML('eventTicket',getEventTickets())}　${itemAmtHTML('arcanaShard',itemCount('arcanaShard'))}`;
+  const box=document.getElementById('shopList'); if(!box)return; box.innerHTML='';
+  const all=CONTENT.shop.filter(e=>e&&e.reward&&e.reward.type);
+  if(!all.length){ box.innerHTML='<div class="center-msg">ショップに商品がありません</div>'; return; }
+  let shown=0;
+  for(const sec of SHOP_SECTIONS){
+    const list=all.filter(e=>sec.types.includes(e.reward.type));
+    if(!list.length)continue;
+    shown++;
+    const wrap=document.createElement('div'); wrap.className='shop-sec';
+    wrap.innerHTML=`<h3>${sec.label}</h3>`;
+    const grid=document.createElement('div'); grid.className='shop-grid';
+    for(const e of list)grid.appendChild(shopCard(e));
+    wrap.appendChild(grid); box.appendChild(wrap);
+  }
+  if(!shown)box.innerHTML='<div class="center-msg">ショップに商品がありません</div>';
+}
+/* ===== 曲プレビュー(選曲画面で試聴) ===== */
+let previewEl=null, previewId=null, previewBlobUrl=null;
+/* ===== サウンド(sounds.json: メニューBGM/クリア/失敗/デフォルトタップ/トランジション) ===== */
+// マスター×楽曲の相対音量(0..1)。設定バーを反映
+function volMM(){ const v=loadSettings().vol||{}; const m=(v.master!=null?v.master:80)/100, mu=(v.music!=null?v.music:80)/100; return Math.max(0,m)*Math.max(0,mu); }
+function soundCfg(key){ const s=(CONTENT.sounds||{})[key]; return (s&&typeof s==='object')?s:null; }
+// 単発サウンド再生(クリア/失敗/トランジション)。vol は sounds.json の相対倍率×マスター×楽曲
+function playSound(key){
+  const c=soundCfg(key); if(!c||!c.src)return;
+  const g=Math.min(1, volMM()*(c.vol!=null?+c.vol:1)); if(g<=0)return;
+  try{ const a=new Audio(DATA_BASE+c.src); a.volume=g; const p=a.play(); if(p&&p.catch)p.catch(()=>{}); }catch(_){}
+}
+// デフォルトタップ音(sounds.json の tap)は player へ ArrayBuffer で渡す。1回だけ取得しキャッシュ
+let tapSoundBuf=null, tapSoundTried=false;
+async function getTapSound(){
+  if(tapSoundTried)return tapSoundBuf; tapSoundTried=true;
+  const c=soundCfg('tap'); if(c&&c.src){ try{ const r=await fetch(DATA_BASE+c.src,{cache:'force-cache'}); if(r.ok)tapSoundBuf=await r.arrayBuffer(); }catch(_){} }
+  return tapSoundBuf;
+}
+function stopPreview(){
+  if(previewEl){ try{ previewEl.pause(); }catch(_){} previewEl.ontimeupdate=null; previewEl.onloadedmetadata=null; }
+  if(previewBlobUrl){ try{ URL.revokeObjectURL(previewBlobUrl); }catch(_){} previewBlobUrl=null; }
+  previewId=null;
+}
+function startPreview(s, diff){
+  stopPreview();
+  if(!s)return;
+  const vol=volMM();   // マスター×楽曲を反映
+  if(vol<=0)return;   // 音量0なら試聴しない
+  let url=null;
+  const asrc=songAudioSrc(s,diff||activeDiff);   // 難易度別音源(なければ曲共通)
+  if(asrc)url=asrc;
+  else if(s.audioBuf){ try{ previewBlobUrl=URL.createObjectURL(new Blob([s.audioBuf])); url=previewBlobUrl; }catch(_){} }
+  if(!url)return;
+  const start=(s.previewStart||0)/1000, len=(s.previewLength||15000)/1000;
+  if(!previewEl)previewEl=new Audio();
+  previewEl.src=url; previewEl.volume=Math.min(1,vol*0.85); previewId=s.id;
+  previewEl.onloadedmetadata=()=>{ try{ previewEl.currentTime=Math.min(start, Math.max(0,(previewEl.duration||start)-0.1)); }catch(_){} };
+  previewEl.ontimeupdate=()=>{ if(previewEl.currentTime>=start+len){ try{ previewEl.currentTime=start; }catch(_){} } };  // 区間ループ
+  const p=previewEl.play(); if(p&&p.catch)p.catch(()=>{});
+}
+/* ===== メニューBGM(選曲画面以外で再生。sounds.json の menuBgm を使用) ===== */
+let menuBgm=null, bgmArmed=false, menuBgmSrc=null;
+function menuBgmPath(){ const c=soundCfg('menuBgm'); return DATA_BASE+((c&&c.src)||'bgm/menu.ogg'); }
+function bgmVolume(){ const c=soundCfg('menuBgm'); const rel=(c&&c.vol!=null)?+c.vol:0.5; return Math.min(1, volMM()*rel); }
+function ensureBgm(){ const path=menuBgmPath();
+  if(!menuBgm || menuBgmSrc!==path){ if(menuBgm){ try{menuBgm.pause();}catch(_){} } menuBgm=new Audio(path); menuBgm.loop=true; menuBgmSrc=path; }
+  menuBgm.volume=bgmVolume(); return menuBgm; }
+function isMenuScreen(name){ return name!=='select' && name!=='play' && name!=='eventpage' && name!=='timing'; }   // 選曲・イベント選曲(試聴)・プレイ・判定調整 以外でBGM
+function updateMenuBgm(name){
+  const el=ensureBgm();
+  if(isMenuScreen(name) && bgmVolume()>0){ const p=el.play(); if(p&&p.catch)p.catch(()=>armBgm()); }
+  else { try{ el.pause(); }catch(_){} }
+}
+function armBgm(){ if(bgmArmed)return; bgmArmed=true;
+  window.addEventListener('pointerdown',function h(){ window.removeEventListener('pointerdown',h);
+    if(isMenuScreen(current))updateMenuBgm(current); }, {once:true}); }
+
+const RANKCOL={S:'#4fc3f7',AAA:'#e0a020',AA:'#37c98a','A':'#9aa6b8'};
+function rankColor(r){return RANKCOL[r]||'var(--ink)';}
+function songById(id){return songs.find(s=>s.id===id);}
+function activeData(s){return s?(s.diffs[activeDiff]||null):null;}
+
+function filteredSorted(){
+  const q=searchQ.trim().toLowerCase();
+  let arr=songs.filter(s=>ownedSong(s)&&(!q||String(s.title).toLowerCase().includes(q)||String(s.artist).toLowerCase().includes(q)));
+  const dir=sortAsc?1:-1;
+  const val=s=>{const d=activeData(s);
+    if(sortKey==='added')return s.added;
+    if(sortKey==='title')return s.title;
+    if(sortKey==='level')return d?(+d.level||0):-1;
+    return d&&d.best?d.best.score:-1;};
+  arr.sort((a,b)=>{const va=val(a),vb=val(b);return (typeof va==='string')?va.localeCompare(vb,'ja')*dir:(va-vb)*dir;});
+  return arr;
+}
+function renderList(){
+  const box=document.getElementById('songList'); box.innerHTML='';
+  for(const s of filteredSorted()){
+    const d=activeData(s);
+    const locked=!!(d && d.unlock && !isDiffUnlocked(s,activeDiff));
+    const row=document.createElement('button');
+    row.className='song'+(s.id===selId?' sel':'')+(d?'':' dim');
+    const rank=(d&&d.best)?d.best.rank:'-', score=(d&&d.best)?d.best.score:0;
+    const scHtml = locked
+      ? `<span class="num" style="color:var(--muted)">🔒 ${curHTML(unlockCost(s,activeDiff))}</span>`
+      : `<span class="rk" style="color:${rankColor(rank)}">${rank==='-'?'':rank}</span><span class="num">${score.toLocaleString('en-US')}</span>`;
+    const lvText = d ? ((activeDiff==='Arcana' && !arcanaUnlocked(s.id)) ? '？' : lvDisp(d.level)) : '-';
+    row.innerHTML=`<div class="lv">${lvText}</div>`+
+      `<div><div class="ti">${esc(songTitle(s,activeDiff))}</div><div class="ar">${esc(songArtist(s,activeDiff))}</div></div>`+
+      `<div class="sc">${scHtml}</div>`;
+    row.onclick=()=>{ selId=s.id; startPreview(s); renderSide(); renderList(); };
+    box.appendChild(row);
+  }
+  // 楽曲パックの未解禁曲プレースホルダ(選択不可)。検索中は非表示。
+  if(!searchQ.trim()){
+    for(const ph of packPlaceholders()){
+      const prev=songById('b:'+ph.prevBare);
+      const prevTitle=(prev&&ownedSong(prev))?songTitle(prev,'Master'):'？？？';
+      const row=document.createElement('button');
+      row.className='song dim'; row.disabled=true; row.style.cursor='default'; row.style.opacity='0.6';
+      row.innerHTML=`<div class="lv">？</div>`+
+        `<div><div class="ti">${esc(prevTitle)}クリアで解禁</div><div class="ar">${esc(ph.pack.title||'楽曲パック')}</div></div>`+
+        `<div class="sc"><span class="num" style="color:var(--muted)">🔒</span></div>`;
+      box.appendChild(row);
+    }
+  }
+  document.getElementById('addRow').style.display=debugOn()?'flex':'none';
+  document.getElementById('addForm').classList.toggle('on', debugOn() && document.getElementById('addForm').classList.contains('on'));
+}
+function renderTabs(){
+  ensureDiffValid();
+  const s=songById(selId); const wrap=document.getElementById('diffTabs'); wrap.innerHTML='';
+  for(const df of visibleDiffs(s)){
+    const d=s?s.diffs[df.key]:null;
+    const el=document.createElement('button');
+    // Arcana譜面があるが未解禁 → シアンの[?]。選択不可・ホバーで解禁率ポップアップ
+    if(df.key==='Arcana' && s && arcanaExists(s) && !arcanaUnlocked(s.id)){
+      el.className='difftab arclocked';
+      el.style.setProperty('--tc',df.color);
+      el.innerHTML=`<div class="dl">ARCANA</div><div class="dn">?</div>`+
+        `<div class="arctip">解禁率 <b>${arcanaRate(s.id)}%</b></div>`;
+      wrap.appendChild(el);   // onclick を付けない = 選択不可
+      continue;
+    }
+    el.className='difftab'+(df.key===activeDiff?' act':'')+(d?'':' dim');
+    el.style.setProperty('--tc',df.color);
+    el.innerHTML=`<div class="dl">${df.label}</div><div class="dn">${d?lvDisp(d.level):'-'}</div>`;
+    el.onclick=()=>{ activeDiff=df.key; applyTheme(); renderAll(); };
+    wrap.appendChild(el);
+  }
+}
+function renderSide(){
+  const s=songById(selId); const d=activeData(s);
+  const locked=!!(d && d.unlock && !isDiffUnlocked(s,activeDiff));
+  renderTabs();
+  document.getElementById('pBadge').textContent=d?lvDisp(d.level):'-';
+  const rank=(d&&d.best)?d.best.rank:'-', score=(d&&d.best)?d.best.score:0;
+  document.getElementById('pScore').innerHTML = !d
+    ? '<span class="muted">この難易度の譜面なし</span>'
+    : locked ? '<span class="muted">未解禁</span>'
+    : `<span style="color:${rankColor(rank)};font-weight:800">${rank==='-'?'':rank}</span> ${score.toLocaleString('en-US')}`;
+  // 解禁パネル
+  { const box=document.getElementById('unlockBox');
+    if(locked){
+      box.style.display='block';
+      const cost=unlockCost(s,activeDiff), enough=getCurrency()>=cost;
+      const pay=document.getElementById('unlockPay'), tb=document.getElementById('unlockTicket');
+      pay.innerHTML=curHTML(cost)+' で解禁'; pay.disabled=!enough; pay.style.opacity=enough?'':'0.45';
+      pay.onclick=()=>{ if(payUnlock(s,activeDiff))renderAll(); else alert(ITEMS.currency.label+'が足りません'); };
+      if(tb)tb.style.display='none';   // 晶石での解禁は廃止(シャードのみ)
+    }else box.style.display='none';
+  }
+  document.getElementById('pTitle').textContent=s?songTitle(s,activeDiff):'—';
+  document.getElementById('pMeta').textContent=s?('作曲：'+(songArtist(s,activeDiff)||'')+'\n譜面：'+(songCharter(s,activeDiff)||'')+(s.illustrator?('\n絵：'+s.illustrator):'')):'';
+  { const jk=document.getElementById('jacket'); const jsrc=songJacket(s,activeDiff);
+    if(s&&jsrc)jk.innerHTML=`<img src="${jsrc}" alt="">`;
+    else jk.innerHTML='<span>ジャケット準備中</span>'; }
+  document.getElementById('startBtn').style.display=(d&&!locked)?'flex':'none';
+  document.getElementById('delBtn').style.display=(debugOn()&&s&&s.source!=='bundled')?'inline-block':'none';
+  document.getElementById('dlBtn').style.display=(debugOn()&&d&&(d.chartText||d.chartSrc))?'inline-block':'none';
+}
+// この譜面をダウンロード(デバッグ)。命名規則 曲名_E/H/M.json
+const DIFF_LETTER={Easy:'e',Hard:'h',Master:'m',Arcana:'a'};
+function safeName(s){return String(s||'chart').replace(/[\\/:*?"<>|]/g,'_').trim()||'chart';}
+document.getElementById('dlBtn').onclick=async()=>{
+  const s=songById(selId), d=activeData(s);
+  if(!d)return;
+  if(!d.chartText&&d.chartSrc){ try{ const r=await fetch(d.chartSrc,{cache:'no-cache'}); if(r.ok)d.chartText=await r.text(); }catch(_){} }
+  if(!d.chartText)return;
+  let text=d.chartText;
+  try{ text=JSON.stringify(JSON.parse(d.chartText),null,1); }catch(_){}  // 整形(不正でもそのまま)
+  const blob=new Blob([text],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download=safeName(s.title)+'_'+(DIFF_LETTER[activeDiff]||activeDiff)+'.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+// 曲削除(デバッグ・永続化からも削除)
+document.getElementById('delBtn').onclick=()=>{
+  const s=songById(selId); if(!s)return;
+  if(!confirm('「'+s.title+'」を削除しますか？(元に戻せません)'))return;
+  if(dbReady)DB.del('songs',s.id).catch(e=>console.warn(e));
+  songs=songs.filter(x=>x.id!==s.id);
+  selId=songs.length?songs[0].id:null;
+  renderAll();
+};
+function renderScoreView(){
+  const box=document.getElementById('scoreViewTabs'); if(!box)return;
+  if(!hasScoresInMode(scoreView))scoreView='normal';
+  const modes=[['normal','通常']];
+  if(hasScoresInMode('trial'))modes.push(['trial','スピードトライアル']);
+  if(hasScoresInMode('trialkyo'))modes.push(['trialkyo','【狂】']);
+  if(modes.length<=1){ box.innerHTML=''; return; }   // トライアル記録が無ければ非表示
+  box.innerHTML=modes.map(([m,l])=>`<button class="sortbtn${m===scoreView?' on':''}" data-sv="${m}">${l}</button>`).join('');
+  box.querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>{ scoreView=b.dataset.sv; renderAll(); });
+}
+function renderAll(){ applyBests(songs,scoreView); applyTheme(); renderList(); renderSide(); syncSortBtns(); renderScoreView(); renderUserName(); renderCurrency(); renderAvatar(); }
+function syncSortBtns(){
+  document.querySelectorAll('.sortbtn').forEach(b=>{
+    const on=b.dataset.sort===sortKey; b.classList.toggle('on',on);
+    const base=b.dataset.sort==='added'?'追加日':b.dataset.sort==='title'?'曲名':b.dataset.sort==='level'?'難易度':'スコア';
+    b.textContent=base+(on?(sortAsc?' ▲':' ▼'):'');
+  });
+}
+document.querySelectorAll('.sortbtn').forEach(b=>b.addEventListener('click',()=>{
+  const k=b.dataset.sort; if(k===sortKey)sortAsc=!sortAsc; else {sortKey=k;sortAsc=false;}
+  renderList(); syncSortBtns();
+}));
+document.getElementById('searchInput').addEventListener('input',e=>{ searchQ=e.target.value; renderList(); });
+
+/* ===== デバッグ: 曲追加 ===== */
+let pendingJsonText=null,pendingMeta=null,pendingWavBuf=null,pendingWavName=null;
+const addForm=document.getElementById('addForm');
+document.getElementById('addRow').onclick=()=>addForm.classList.toggle('on');
+document.getElementById('addCancel').onclick=()=>{ addForm.classList.remove('on'); resetPending(); };
+document.getElementById('pickJson').onclick=()=>document.getElementById('jsonFile').click();
+document.getElementById('pickWav').onclick=()=>document.getElementById('wavFile').click();
+function resetPending(){pendingJsonText=null;pendingMeta=null;pendingWavBuf=null;pendingWavName=null;
+  document.getElementById('jsonName').textContent='未選択';document.getElementById('wavName').textContent='未選択(任意)';}
+document.getElementById('jsonFile').onchange=async e=>{
+  const f=e.target.files[0]; if(!f)return;
+  try{ pendingJsonText=await f.text(); pendingMeta=(JSON.parse(pendingJsonText).meta)||{}; document.getElementById('jsonName').textContent=f.name; }
+  catch(err){ alert('JSON解析に失敗: '+err.message); }
+  e.target.value='';
+};
+document.getElementById('wavFile').onchange=async e=>{
+  const f=e.target.files[0]; if(!f)return; pendingWavName=f.name; pendingWavBuf=await f.arrayBuffer();
+  document.getElementById('wavName').textContent=f.name; e.target.value='';
+};
+document.getElementById('addConfirm').onclick=()=>{
+  if(!pendingJsonText){ alert('譜面(.json)を選択してください'); return; }
+  const m=pendingMeta||{}, dk=diffKeyFromName(m.difficultyName);
+  const title=m.title||'(無題)', artist=m.artist||'';
+  const diffData={level:m.level||'-', best:null, chartText:pendingJsonText};
+  // タイトルと作曲者が両方完全一致する既存曲があれば統合、同難易度は上書き
+  let s=songs.find(x=>x.title===title && x.artist===artist);
+  if(s){
+    const prev=s.diffs[dk]; if(prev&&prev.best)diffData.best=prev.best;   // 既存bestは引き継ぐ
+    s.diffs[dk]=diffData;
+    if(m.charter)s.charter=m.charter;
+    if(pendingWavBuf){ s.audioBuf=pendingWavBuf; s.audioName=pendingWavName; }  // 音源は1曲1つ・上書き
+  }else{
+    const id=Math.max(0,...songs.map(x=>x.id))+1;
+    const diffs={Easy:null,Hard:null,Master:null,Arcana:null}; diffs[dk]=diffData;
+    s={id, source:'user', title, artist, charter:m.charter||'', audioBuf:pendingWavBuf, audioName:pendingWavName, added:Date.now(), diffs};
+    songs.unshift(s);
+  }
+  persistSong(s);
+  selId=s.id; activeDiff=dk; applyTheme(); addForm.classList.remove('on'); resetPending(); renderAll();
+};
+
+/* ===== プレイへ(自動ロード) ===== */
+document.getElementById('startBtn').onclick=()=>goPlay();
+function buildPlayerSettings(){
+  const s=loadSettings();
+  return { kind:'rhythm-prototype-settings', version:1, judgeOffsetMs:s.offset, keys:s.keys,
+    shapeStep:s.shape, laneWidth:s.lw, hispeed:s.hs, latencyComp:s.latcomp, volumes:s.vol,
+    judgeLine:(s.judgeLine!=null?s.judgeLine:0),
+    laneOpacity:(s.laneOpacity!=null?s.laneOpacity:90) };
+}
+function startPlay(){
+  const s=songById(selId), d=activeData(s);
+  const isChallenge=!!playFromEventChallenge;
+  if(!isChallenge && d && d.unlock && !isDiffUnlocked(s,activeDiff)){ showScreen('select'); return; }  // 未解禁は再生不可(解禁チャレンジは例外)
+  playing={id:selId, diff:activeDiff, eventId:(playFromEvent||null), challenge:isChallenge};
+  playFromEvent=null; playFromEventChallenge=false;
+  const phaseOv=null;   // フェーズ上書きは廃止
+  document.getElementById('pbDiff').textContent=activeDiff.toUpperCase();
+  document.getElementById('pbDiff').style.color=diffColor(activeDiff);
+  document.getElementById('pbTitle').textContent=s?songTitle(s,activeDiff):'';
+  { const showBest=loadMods().showBest!==false;
+    const pbs=document.getElementById('pbScore');
+    pbs.style.display=showBest?'':'none';
+    pbs.textContent=(showBest&&d&&d.best)?(d.best.rank+' '+d.best.score.toLocaleString('en-US')):''; }
+  const fr=document.getElementById('playFrame');
+  fr.onload=async()=>{
+    // 同梱曲はここで譜面/音源を遅延取得しキャッシュする
+    try{
+      if(d && !d.chartText && d.chartSrc){ const r=await fetch(d.chartSrc,{cache:'no-cache'}); if(r.ok)d.chartText=await r.text(); }
+    }catch(e){ console.warn('譜面の取得に失敗',e); }
+    const audioBuf = await ensureAudioBuf(s, activeDiff);   // 難易度別音源(なければ曲共通)
+    const mods=loadMods();
+    // 解禁チャレンジはパートナー/スキル効果を無効化する(素の条件でのテスト)。通常プレイのみ装備効果を適用。
+    if(!(playing && playing.challenge)){
+      const eqp=loadProfile().equipped||{};
+      const validSM=v=>(v==='add'||v==='sub'||v==='ratio');
+      let smPick=null;   // スコア表示方式。スキル枠先頭>2枠目>3枠目>パートナー固有スキル の順で最初の指定を採用
+      for(const sid of (eqp.skills||[])){ if(!sid)continue; const sm=skillById(sid); if(!sm)continue;
+        if(sm.mod)mods[sm.mod]=true;
+        if(smPick===null&&validSM(sm.scoreMode))smPick=sm.scoreMode; }
+      if(eqp.partner&&uniqueActive(eqp.partner)){ const pm=partnerMetaById(eqp.partner); const um=pm&&skillById(partnerUniqueSkillId(pm)); if(um){
+        if(um.mod)mods[um.mod]=true;
+        if(smPick===null&&validSM(um.scoreMode))smPick=um.scoreMode; } }
+      if(smPick!==null)mods.scoreMode=smPick;
+    }
+    // フェーズ上書き: プレイ修飾子のON/OFFをプレイヤー設定にかかわらず強制
+    if(phaseOv&&phaseOv.mods){ for(const k in phaseOv.mods){ mods[k]=!!phaseOv.mods[k]; } }
+    // HPゲージ: 解禁チャレンジはパートナー無効・Lv3固定。通常はデバッグ値とスキル由来の高い方。
+    let g;
+    if(playing && playing.challenge){ g=3; }
+    else { g=Math.max(+mods.gauge||0, effectiveGauge()); }
+    g=Math.min(5,g);
+    mods.gauge=g; mods.failAtZero=(g>=1);
+    if(playing)playing.gaugeLevel=g;   // Arcana解禁のゲージボーナス判定用
+    // 速度と記録モード
+    const sp=speedInfo(mods); mods.speedMul=sp.mul;
+    if(playing)playing.speedMode=sp.mode;
+    const payload={type:'load', settings:buildPlayerSettings(), mods};
+    // 開始トランジション(playerのスプラッシュ)に出す曲情報(難易度別に解決)
+    payload.jacket = songJacket(s,activeDiff); payload.artist = songArtist(s,activeDiff); payload.charter = songCharter(s,activeDiff);
+    // デフォルトタップ音(sounds.json)。取得できれば player へ渡す
+    try{ const tb=await getTapSound(); if(tb)payload.tapSound=tb.slice(0); }catch(_){}
+    if(d&&d.chartText){ payload.chart=d.chartText; if(audioBuf)payload.audio=audioBuf; payload.song={title:songTitle(s,activeDiff),diff:activeDiff}; }
+    const st=loadSettings();
+    // フェーズ上書き: ノーツスキンをプレイヤー設定にかかわらず強制(skin=ノーツスキンid / '' でスキンなし)
+    if(phaseOv && ('skin' in phaseOv)){ st.skinId = phaseOv.skin ? ('note:'+phaseOv.skin) : ''; }
+    if(st.skinId&&String(st.skinId).indexOf('note:')===0){ const n=noteskinById(String(st.skinId).slice(5));
+      if(n&&n.image){ try{ const r=await fetch(skinAsset(n.image),{cache:'no-cache'}); if(r.ok){ const buf=await r.arrayBuffer();
+        payload.skin={manifest:{kind:'rhythm-prototype-skin',name:n.name,atlas:n.image,colors:(n.colors||undefined),blend:(n.blend||undefined)}, files:{[n.image.toLowerCase()]:buf}}; } }catch(e){ console.warn('スキン取得失敗',e); } } }
+    // プレイ背景(ジャケットは固定位置に合成)
+    { const jk=songJacket(s,activeDiff);
+      if(phaseOv && ('bg' in phaseOv)){
+        // フェーズ上書き: bg=images/配下のファイル名を直接指定('' で黒背景)
+        payload.playBg = phaseOv.bg
+          ? {mode:'partner', jacket:jk, partnerBg:imageAsset(phaseOv.bg)}
+          : {mode:'black', jacket:null, partnerBg:null};
+      } else {
+        // 背景はデフォルト(ジャケット)と黒一色の2択のみ。旧設定(partner:/img:)はデフォルト扱い。
+        payload.playBg=(st.bgMode==='black')?{mode:'black',jacket:null,partnerBg:null}:{mode:'jacket',jacket:jk,partnerBg:null};
+      } }
+    try{ fr.contentWindow.postMessage(payload,'*'); }catch(e){}
+    // iframeにキーボードフォーカスを移す(準備クリック廃止のため、s/d/f/j/k/l が playerに届くように)
+    try{ fr.focus(); }catch(_){}
+  };
+  fr.src='player.html?embed=1'+(debugOn()?'&debug=1':'')+'&_='+Date.now();
+}
+
+/* ===== リザルト(プレイ→自動遷移) ===== */
+// コンボ評価: ミス有→無し / Great(Near)有→Full Combo / Perfect(SYNC)有→All SYNC / 全Perfect+→All Critical SYNC
+function comboRank(c){ if((c.miss||0)>0)return ''; const j=(c.gold||0)+(c.white||0)+(c.great||0); if(!j)return '';
+  if((c.great||0)>0)return 'Full Combo'; if((c.white||0)>0)return 'All SYNC'; return 'All Critical SYNC'; }
+function trow(l,n,c){return `<tr><td style="color:${c};padding:2px 20px 2px 0">${l}</td><td style="text-align:right">${n||0}</td></tr>`;}
+function showResult(r){
+  // ベスト更新(オートプレイは記録しない)
+  let newBest=false;
+  const pmode=(playing&&playing.speedMode)||'normal';   // normal/slow/trial/trialkyo
+  if(!r.auto && !r.failed && pmode!=='slow' && playing){   // SlowとFAILは記録しない
+    const prev=getBest(playing.id,playing.diff,pmode);
+    if(!prev||r.score>prev.score){ const b={rank:r.rank,score:r.score}; setBest(playing.id,playing.diff,b,pmode); newBest=true;
+      if(pmode===scoreView){ const s=songById(playing.id); const dd=s&&s.diffs[playing.diff]; if(dd)dd.best=b; } }
+    // Arcana解禁率: 通常モードのMasterのみ加算(ベスト更新有無に関係なく毎プレイ)。ここは非Fail・非Slowのみ到達
+    if(pmode==='normal' && playing.diff==='Master'){ maybeUnlockArcana(playing.id, +r.score||0, !!r.failed, playing.gaugeLevel||0); } }
+  // 楽曲パック: Fail以外・Slow以外で、規定スコア以上クリアすると次曲を解禁(任意難易度)。
+  if(!r.auto && !r.failed && pmode!=='slow' && playing){
+    const info=songPackInfo(String(playing.id).replace(/^b:/,''));
+    if(info && packOwned(info.pack.id)){
+      const next=info.pack.songs[info.idx+1];
+      if(next && (+r.score||0)>=packUnlockScore(info.pack)){
+        const nb='b:'+next; const ns=songById(nb); if(ns && !ownedSong(ns)) setSongOwned(nb); }
+    }
+  }
+  // ジャケット(左)と相棒の立ち絵(右)
+  { const s=playing?songById(playing.id):null; const jk=document.getElementById('rJacket');
+    const jsrc=s?songJacket(s,playing.diff):null;
+    if(jsrc){ jk.src=jsrc; jk.style.display=''; } else jk.style.display='none'; }
+  { const eqp=loadProfile().equipped||{}; const m=eqp.partner?partnerMetaById(eqp.partner):null;
+    const pn=document.getElementById('rPartner');
+    if(m&&m.chara){ pn.src=partnerAsset(m.chara); pn.style.display=''; pn.onerror=()=>{pn.style.display='none';}; } else pn.style.display='none'; }
+  { const rt=playing?songTitle(songById(playing.id),playing.diff):(r.title||'');
+    document.getElementById('rSong').textContent=(rt||'')+(r.auto?'　（オートプレイ）':'')+((pmode!=='normal')?('　['+SPEED_LABEL[pmode]+']'):''); }
+  document.getElementById('rRank').textContent=(pmode==='slow'&&!r.auto)?'Slow':r.rank;   // オート時は 'Auto'
+  document.getElementById('rScore').textContent=(r.score||0).toLocaleString('en-US');  // オート時は 0
+  { const fcEl=document.getElementById('rFC'); const cc=r.counts||{};
+    if(r.failed){ fcEl.textContent='☠ FAILED'; fcEl.style.color='#ff5a5a'; }
+    else if(r.auto){ fcEl.textContent=''; fcEl.style.color=''; }
+    else { const cr=comboRank(cc); fcEl.textContent=cr?('★ '+cr):''; fcEl.style.color=cr==='All Critical SYNC'?'#7fd8ff':''; } }
+  // 通貨獲得＋イベントチケットのドロップ(オート・失敗時は無し)。内訳表示用に基礎/追加を分離
+  let earned=0, tkDrop=0, curBase=0, curBonus=0, tkBaseRate=0, tkBonusRate=0, tkCapped=false;
+  if(!r.auto && !r.failed){
+    curBase=rewardBase(r.counts,r.score);
+    earned=Math.max(0,computeReward(r.counts,r.score));  // 基礎×倍率＋固定(パートナー/スキル込み)
+    curBonus=Math.max(0,earned-curBase);
+    if(earned>0)addCurrency(earned);
+    const acc=Math.max(0,(+r.acc||0));
+    const EV=equippedEventRate();                // イベント値(生値)
+    const inEvent=!!(playing&&playing.eventId);
+    tkBaseRate=acc/5;                            // 基礎ドロップ率(%) = 達成率/5
+    tkBonusRate=inEvent?0:EV;                    // 通常モードのみイベント値を加算(%)。イベントモードは基礎のみ
+    tkCapped=getEventTickets()>10;               // 所持10枚超はドロップ無し
+    if(!tkCapped){
+      const rate=tkBaseRate+tkBonusRate;
+      tkDrop=Math.floor(rate/100)+((Math.random()*100 < (rate%100))?1:0);
+      if(tkDrop>0)addEventTickets(tkDrop);
+    }
+  }
+  // イベント: 解禁チャレンジ成功→曲解禁(+スタック反映)、通常プレイ→進捗を達成率ぶん加算
+  let evGain=0, evUnlockedName=null, evStageCleared=false, evStepMsg=null;
+  if(!r.auto && !r.failed && playing && playing.eventId){
+    const ev=eventMetaById(playing.eventId);
+    if(ev){
+      if(playing.challenge){ const rc=eventChallengeCleared(playing.eventId);
+        if(rc){
+          if(rc.loop){ evStepMsg='★ ステップ達成！報酬を獲得'+(rc.looped?`（${rc.loops}周クリア！）`:''); }   // 報酬はgrantRewardで付与・演出発火済み
+          else if(rc.unlocked){ const so=songById('b:'+rc.bare); evUnlockedName=so?songTitle(so,'Master'):rc.bare; }
+          else { evStageCleared=true; }
+        } }
+      else { evGain=eventGainFromPlay(ev, Math.max(0,(+r.acc||0))); if(evGain>0)addEventProgress(playing.eventId, evGain); }
+    }
+  }
+  // イベントの通常プレイで、現在の相棒に経験値を付与。チャレンジはパートナー無効のため付与しない。
+  // EXP = 20 × 楽曲難易度(level) × (達成率² + イベント値)
+  let evExp=0;
+  if(!r.auto && playing && playing.eventId && !playing.challenge){
+    const pid=(loadProfile().equipped||{}).partner;
+    if(pid){
+      const A=Math.max(0,Math.min(100,(+r.acc||0)))/100, EV=equippedEventRate();
+      const sp=songById(playing.id); const lv=(sp&&sp.diffs&&sp.diffs[playing.diff]&&+sp.diffs[playing.diff].level)||0;
+      evExp=Math.round(20*lv*(A*A+EV));
+      if(evExp>0)addPartnerExp(pid, evExp);
+    }
+  }
+  const c=r.counts||{};
+  document.getElementById('rTable').innerHTML=
+    trow('Critical SYNC',c.gold,'#7fd8ff')+trow('SYNC',c.white,'#ffffff')+trow('Near',c.great,'#ffb14e')+trow('Miss',c.miss,'#ff6b6b');
+  document.getElementById('rStats').innerHTML=
+    `MAX COMBO ${r.maxCombo} / ${r.total}　達成率 ${(+r.acc).toFixed(2)}%<br>平均誤差 ${r.mean>=0?'+':''}${(+r.mean).toFixed(1)}ms　空打ち ${r.empty}`+
+    (r.auto?'':
+      `<br><span style="color:#ffe082">${itemIcon('currency')} ${curBase.toLocaleString('en-US')}`+
+        (curBonus>0?` <span style="color:#7fe38a">+${curBonus.toLocaleString('en-US')}</span>`:'')+
+        `</span>　所持 ${curHTML(getCurrency())}`+
+      (tkDrop>0?`<br><span style="color:#8fd0ff">${itemIcon('eventTicket')} +${tkDrop}</span>`:'')+
+      (evUnlockedName?`<br><span style="color:#ffb14e">★ 「${esc(evUnlockedName)}」を解禁しました！</span>`:'')+
+      (evStageCleared?`<br><span style="color:#ffb14e">★ 解禁チャレンジ突破！次のステージへ</span>`:'')+
+      (evStepMsg?`<br><span style="color:#ffb14e">${esc(evStepMsg)}</span>`:'')+
+      (evGain>0?`<br><span style="color:#ffb14e">イベント進捗 +${evGain}</span>`:'')+
+      (evExp>0?`<br><span style="color:#8fd0ff">相棒 EXP +${evExp}</span>`:''));
+  document.getElementById('rBest').textContent=
+    r.auto?'記録なし（オートプレイ）':
+    (pmode==='slow'?'Slow（記録なし）':
+    (r.failed?'':(newBest?'★ ベスト更新!':'')));
+  document.getElementById('rBest').style.color=(r.auto||pmode==='slow')?'var(--muted)':diffColor(playing?playing.diff:activeDiff);
+  showScreen('results');
+}
+document.getElementById('rRetry').onclick=()=>{ if(playing){
+  if(playing.eventId && !playing.challenge){   // イベント通常プレイの再挑戦のみ1枚必要(消費は指置きチェック通過後)
+    if(getEventTickets()<1){ alert('イベントチケットが足りません（1枚必要）'); showScreen('eventpage'); return; }
+  }
+  selId=playing.id; activeDiff=playing.diff;
+  if(playing.eventId){ playFromEvent=playing.eventId; playFromEventChallenge=!!playing.challenge; }
+} goPlay(); };
+document.getElementById('rSelect').onclick=()=>showScreen((playing&&playing.eventId)?'eventpage':'select');
+document.getElementById('rHome').onclick=()=>showScreen('home');
+
+/* ===== ユーザー名 ===== */
+const UNKEY=SK('rhythmUserName');
+function loadUserName(){try{return (localStorage.getItem(UNKEY)||'').slice(0,32);}catch(e){return '';}}
+function saveUserName(n){localStorage.setItem(UNKEY,String(n).slice(0,32));}
+function renderUserName(){const el=document.getElementById('userName');if(el)el.textContent=loadUserName()||'ゲスト';}
+{ const inp=document.getElementById('s_username');
+  if(inp)inp.addEventListener('input',()=>{ saveUserName(inp.value); renderUserName(); }); }
+
+/* ===== 設定(localStorage) ===== */
+const SKEY=SK('rhythmGameSettings');
+const DEFAULTS={hs:6,shape:5,lw:60,judgeLine:0,latcomp:true,
+  vol:{master:80,music:80,click:70,wipe:70,hold:70,empty:35},
+  keys:['KeyS','KeyD','KeyF','KeyJ','KeyK','KeyL'],offset:0,skinId:'note:skin00',bgMode:'jacket',laneOpacity:90};
+function loadSettings(){try{return Object.assign(JSON.parse(JSON.stringify(DEFAULTS)),JSON.parse(localStorage.getItem(SKEY)||'{}'));}catch(e){return JSON.parse(JSON.stringify(DEFAULTS));}}
+function saveSettings(s){localStorage.setItem(SKEY,JSON.stringify(s));}
+let settings=loadSettings();
+function bindRange(id,valId,fmt){const el=document.getElementById(id),v=document.getElementById(valId);
+  if(el)el.addEventListener('input',()=>{if(v)v.textContent=fmt?fmt(el.value):el.value;});}
+bindRange('s_hs','s_hsV',x=>(+x).toFixed(1)); bindRange('s_shape','s_shapeV'); bindRange('s_lw','s_lwV',x=>x+'%');
+bindRange('s_jline','s_jlineV',x=>x+'%');
+bindRange('s_laneop','s_laneopV',x=>x+'%');
+for(const k of ['master','music','click','wipe','hold','empty'])bindRange('v_'+k,'v_'+k+'V');
+// マスター/楽曲スライダーはメニューBGMへ即時反映
+['v_master','v_music'].forEach(id=>{ const el=document.getElementById(id);
+  if(el)el.addEventListener('input',()=>{ if(!menuBgm)return;
+    const m=(+document.getElementById('v_master').value||0)/100, mu=(+document.getElementById('v_music').value||0)/100;
+    const c=soundCfg('menuBgm'), rel=(c&&c.vol!=null)?+c.vol:0.5;
+    menuBgm.volume=Math.min(1,Math.max(0,m*mu)*rel); }); });
+const KEYLABEL={KeyS:'S',KeyD:'D',KeyF:'F',KeyJ:'J',KeyK:'K',KeyL:'L',Space:'Space'};
+let capturing=-1;
+function renderKeys(){const row=document.getElementById('keyRow');row.innerHTML='';
+  settings.keys.forEach((code,i)=>{const b=document.createElement('button');b.className='keyb';
+    b.textContent=capturing===i?'…':(KEYLABEL[code]||code||'—');b.onclick=()=>{capturing=i;renderKeys();};row.appendChild(b);});}
+window.addEventListener('keydown',e=>{ if(capturing<0)return; e.preventDefault();
+  if(e.code!=='Escape'){const dup=settings.keys.findIndex((c,i)=>c===e.code&&i!==capturing);if(dup>=0)settings.keys[dup]=null;settings.keys[capturing]=e.code;}
+  capturing=-1;renderKeys(); });
+function loadSettingsUI(){settings=loadSettings();
+  { const un=document.getElementById('s_username'); if(un)un.value=loadUserName(); }
+  document.getElementById('s_hs').value=settings.hs;document.getElementById('s_hsV').textContent=(+settings.hs).toFixed(1);
+  document.getElementById('s_shape').value=settings.shape;document.getElementById('s_shapeV').textContent=settings.shape;
+  document.getElementById('s_lw').value=settings.lw;document.getElementById('s_lwV').textContent=settings.lw+'%';
+  { const jl=(settings.judgeLine!=null?settings.judgeLine:0);
+    document.getElementById('s_jline').value=jl; document.getElementById('s_jlineV').textContent=jl+'%'; }
+  { const lo=(settings.laneOpacity!=null?settings.laneOpacity:90);
+    document.getElementById('s_laneop').value=lo; document.getElementById('s_laneopV').textContent=lo+'%'; }
+  document.getElementById('s_latcomp').checked=!!settings.latcomp;
+  for(const k of ['master','music','click','wipe','hold','empty']){document.getElementById('v_'+k).value=settings.vol[k];document.getElementById('v_'+k+'V').textContent=settings.vol[k];}
+  renderKeys();
+  renderSkinPicker();
+  renderBgPicker();
+  renderIconPicker();
+  loadModsUI();
+  // デバッグ欄はデバッグモードON時のみ表示(有効化はシリアルコード、終了はこの画面から)
+  const dbg=debugOn();
+  for(const id of ['dbgHead','dbgField','dbgCurField','dbgResetField'])document.getElementById(id).style.display=dbg?'':'none';
+  renderCurrency();
+  document.getElementById('saveMsg').textContent='';
+}
+document.getElementById('dbgExit').onclick=()=>{
+  localStorage.setItem(SK('rhythmDebug'),'0');
+  loadSettingsUI();                 // デバッグ欄を隠す
+  if(current==='select')renderAll();
+};
+document.getElementById('curAdd').onclick=()=>{ addCurrency(1000); renderCurrency(); };
+document.getElementById('curReset').onclick=()=>{ setCurrency(0); renderCurrency(); };
+document.getElementById('tkAdd').onclick=()=>{ addTickets(1); renderCurrency(); };
+document.getElementById('unlockReset').onclick=()=>{ const p=loadProfile(); p.unlocks={}; saveProfile(p); ensureDefaultUnlocks(); renderCurrency(); if(current==='select')renderAll(); };
+async function fullReset(){
+  if(!confirm('全データをリセットします。\nプロファイル(通貨/解禁/パートナー/スキル)・スコア・ユーザー名・設定・追加曲・追加スキンを初期化します。よろしいですか？'))return;
+  ['rhythmProfile','rhythmScores','rhythmUserName','rhythmGameSettings','rhythmPlayMods'].forEach(k=>localStorage.removeItem(SK(k)));
+  try{ if(DB.db){ DB.db.close(); DB.db=null; } }catch(_){}
+  await new Promise(res=>{ const r=indexedDB.deleteDatabase(SK('rhythmGame')); r.onsuccess=r.onerror=r.onblocked=()=>res(); });
+  location.reload();
+}
+document.getElementById('fullReset').onclick=fullReset;
+function collectSettingsFromUI(){
+  return {hs:+s_hs.value,shape:+s_shape.value,lw:+s_lw.value,judgeLine:+document.getElementById('s_jline').value,laneOpacity:+document.getElementById('s_laneop').value,latcomp:s_latcomp.checked,
+    vol:{master:+v_master.value,music:+v_music.value,click:+v_click.value,wipe:+v_wipe.value,hold:+v_hold.value,empty:+v_empty.value},
+    keys:settings.keys.slice(),offset:settings.offset,
+    skinId:document.getElementById('s_skin').value,
+    bgMode:document.getElementById('s_bg').value};
+}
+function applySettingsSave(){ settings=collectSettingsFromUI(); saveSettings(settings); }
+document.getElementById('saveSettings').onclick=()=>{ applySettingsSave();
+  document.getElementById('saveMsg').textContent='保存しました';setTimeout(()=>document.getElementById('saveMsg').textContent='',1500);};
+document.getElementById('resetSettings').onclick=()=>{settings=JSON.parse(JSON.stringify(DEFAULTS));saveSettings(settings);loadSettingsUI();};
+{ const rb=document.getElementById('restoreUnlocks'); if(rb)rb.onclick=()=>{
+    const n=restoreUnlocks();
+    const msg=document.getElementById('saveMsg');
+    if(msg){ msg.textContent=n>0?('解禁を復元しました（'+n+'件）'):'復元する項目はありませんでした'; setTimeout(()=>{ if(msg)msg.textContent=''; },2800); }
+    renderCurrency(); if(current==='select')renderAll();
+  }; }
+// 汎用の選択モーダル(タイトル＋ボタン群)
+function showChoiceModal(title, opts){
+  let bg=document.getElementById('choiceModal');
+  if(!bg){ bg=document.createElement('div'); bg.id='choiceModal'; bg.className='choicebg'; document.body.appendChild(bg); }
+  bg.innerHTML='';
+  const boxEl=document.createElement('div'); boxEl.className='choicebox';
+  const h=document.createElement('div'); h.className='choicetitle'; h.textContent=title; boxEl.appendChild(h);
+  const row=document.createElement('div'); row.className='choicebtns';
+  for(const o of opts){ const b=document.createElement('button'); b.className='cta'+(o.primary?' primary':'');
+    b.textContent=o.label; b.onclick=()=>{ bg.style.display='none'; if(o.onClick)o.onClick(); }; row.appendChild(b); }
+  boxEl.appendChild(row); bg.appendChild(boxEl); bg.style.display='flex';
+}
+// ユーザー設定の[←]: 保存/破棄/キャンセルを確認してから戻る
+document.getElementById('settingsBack').onclick=()=>{
+  showChoiceModal('設定を保存して戻りますか？', [
+    {label:'保存して戻る', primary:true, onClick:()=>{ applySettingsSave(); showScreen('home'); }},
+    {label:'保存せずに戻る', onClick:()=>{ settings=loadSettings(); showScreen('home'); }},
+    {label:'キャンセル', onClick:()=>{}},
+  ]);
+};
+
+/* ===== プレイ修飾子(開発用。将来はスキル/パートナーが供給) ===== */
+const MKEY=SK('rhythmPlayMods');
+const MODS_DEFAULT={gauge:0,mirror:false,judgeMeter:false,statsPanel:false,comboDetail:false,scoreMode:'add',speed80:false,speed110:false,speed130:false,showBest:true};
+function loadMods(){try{return Object.assign({...MODS_DEFAULT},JSON.parse(localStorage.getItem(MKEY)||'{}'));}catch(e){return {...MODS_DEFAULT};}}
+function saveMods(m){localStorage.setItem(MKEY,JSON.stringify(m));}
+function loadModsUI(){
+  const m=loadMods();
+  document.getElementById('modsWrap').style.display=debugOn()?'':'none';
+  document.getElementById('m_gauge').value=String(m.gauge);
+  document.getElementById('m_mirror').checked=!!m.mirror;
+  document.getElementById('m_meter').checked=!!m.judgeMeter;
+  document.getElementById('m_stats').checked=!!m.statsPanel;
+  document.getElementById('m_combo').checked=!!m.comboDetail;
+  document.getElementById('m_score').value=m.scoreMode||'add';
+  document.getElementById('m_spd80').checked=!!m.speed80;
+  document.getElementById('m_spd110').checked=!!m.speed110;
+  document.getElementById('m_spd130').checked=!!m.speed130;
+  document.getElementById('m_best').checked=m.showBest!==false;
+}
+function bindMods(){
+  const commit=()=>saveMods({
+    gauge:+document.getElementById('m_gauge').value,
+    mirror:document.getElementById('m_mirror').checked,
+    judgeMeter:document.getElementById('m_meter').checked,
+    statsPanel:document.getElementById('m_stats').checked,
+    comboDetail:document.getElementById('m_combo').checked,
+    scoreMode:document.getElementById('m_score').value,
+    speed80:document.getElementById('m_spd80').checked,
+    speed110:document.getElementById('m_spd110').checked,
+    speed130:document.getElementById('m_spd130').checked,
+    showBest:document.getElementById('m_best').checked,
+  });
+  ['m_gauge','m_mirror','m_meter','m_stats','m_combo','m_score','m_spd80','m_spd110','m_spd130','m_best']
+    .forEach(id=>document.getElementById(id).addEventListener('change',commit));
+}
+bindMods();
+
+/* ===== プレイ背景の選択 ===== */
+function renderBgPicker(){
+  const sel=document.getElementById('s_bg'); if(!sel)return;
+  const cur=loadSettings().bgMode||'jacket';
+  // 選べるのはデフォルト（ジャケット＋黒帯）と黒一色の2択のみ。
+  sel.innerHTML='<option value="jacket">デフォルト（ジャケット＋黒帯）</option><option value="black">黒一色</option>';
+  sel.value=(cur==='black')?'black':'jacket';
+}
+
+/* ===== スキン ===== */
+function renderSkinPicker(){
+  const sel=document.getElementById('s_skin'); if(!sel)return;
+  const cur=String(loadSettings().skinId);
+  let html='<option value="builtin">クラシック</option>';
+  for(const n of CONTENT.noteskins){ if(hasUnlock('noteskin',n.id))
+    html+=`<option value="note:${n.id}">${esc(n.name)}</option>`; }
+  sel.innerHTML=html;
+  sel.value=cur; if(sel.value!==cur)sel.value='builtin';
+}
+document.getElementById('s_skin').addEventListener('change',e=>{
+  const st=loadSettings(); st.skinId=e.target.value; saveSettings(st);   // builtin / note:xxx
+});
+
+/* ===== 判定調整 ===== */
+let metroTimer=null,metroCtx=null;
+bindRange('t_offset','t_offsetV',x=>x+' ms');
+function loadTimingUI(){settings=loadSettings();document.getElementById('t_offset').value=settings.offset;
+  document.getElementById('t_offsetV').textContent=settings.offset+' ms';document.getElementById('t_msg').textContent='';}
+document.getElementById('t_save').onclick=()=>{settings=loadSettings();settings.offset=+document.getElementById('t_offset').value;saveSettings(settings);
+  document.getElementById('t_msg').textContent='保存しました';setTimeout(()=>document.getElementById('t_msg').textContent='',1500);};
+document.getElementById('t_metro').onclick=()=>{
+  if(metroTimer){clearInterval(metroTimer);metroTimer=null;return;}
+  metroCtx=metroCtx||new (window.AudioContext||window.webkitAudioContext)();
+  const beat=()=>{const o=metroCtx.createOscillator(),g=metroCtx.createGain();o.frequency.value=1400;o.type='square';
+    g.gain.setValueAtTime(0.0001,metroCtx.currentTime);g.gain.exponentialRampToValueAtTime(0.2,metroCtx.currentTime+0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001,metroCtx.currentTime+0.05);o.connect(g);g.connect(metroCtx.destination);o.start();o.stop(metroCtx.currentTime+0.06);};
+  beat();metroTimer=setInterval(beat,600);};
+
+/* ===== タップ校正 ===== */
+const CAL={on:false,ctx:null,perf0:0,ctx0:0,next:0,timer:null,beats:[],samples:[]};
+const CAL_INTERVAL=0.6;   // 秒(100 BPM)
+function calSchedBeat(bt){ const c=CAL.ctx,o=c.createOscillator(),g=c.createGain(); o.type='square';o.frequency.value=1400;
+  g.gain.setValueAtTime(0.0001,bt); g.gain.exponentialRampToValueAtTime(0.2,bt+0.002); g.gain.exponentialRampToValueAtTime(0.0001,bt+0.05);
+  o.connect(g);g.connect(c.destination); o.start(bt); o.stop(bt+0.06); }
+function calStart(){
+  CAL.ctx=metroCtx=metroCtx||new (window.AudioContext||window.webkitAudioContext)(); if(CAL.ctx.state==='suspended')CAL.ctx.resume();
+  CAL.on=true; CAL.samples=[]; CAL.beats=[];
+  CAL.perf0=performance.now(); CAL.ctx0=CAL.ctx.currentTime; CAL.next=CAL.ctx0+0.4;
+  CAL.timer=setInterval(()=>{ const horizon=CAL.ctx.currentTime+0.6;
+    while(CAL.next<horizon){ calSchedBeat(CAL.next); CAL.beats.push(CAL.perf0+(CAL.next-CAL.ctx0)*1000); CAL.next+=CAL_INTERVAL; }
+    CAL.beats=CAL.beats.filter(b=>b>performance.now()-2500);   // 古いビートを間引く
+  },120);
+  document.getElementById('t_tap').disabled=false;
+  document.getElementById('t_calstart').textContent='校正停止';
+  updateCalUI();
+}
+function calStop(){ CAL.on=false; if(CAL.timer)clearInterval(CAL.timer); CAL.timer=null;
+  document.getElementById('t_tap').disabled=true; document.getElementById('t_calstart').textContent='校正開始'; }
+function calTap(perfMs){ if(!CAL.on||!CAL.beats.length)return;
+  let best=Infinity; for(const bp of CAL.beats){ const d=perfMs-bp; if(Math.abs(d)<Math.abs(best))best=d; }
+  if(Math.abs(best)<=300){ CAL.samples.push(best); updateCalUI(); }
+}
+function calMedian(){ if(!CAL.samples.length)return null; const a=CAL.samples.slice().sort((x,y)=>x-y); return a[Math.floor(a.length/2)]; }
+function calSuggest(){ const med=calMedian(); if(med===null)return null; return Math.max(-100,Math.min(100,Math.round((+document.getElementById('t_offset').value)+med))); }
+function updateCalUI(){
+  const n=CAL.samples.length, med=calMedian(), sug=calSuggest();
+  const info=document.getElementById('t_calinfo');
+  info.textContent = n<8
+    ? `計測: ${n} 打（8打以上で推奨値）`
+    : `計測: ${n} 打　ズレ中央値 ${med>=0?'+':''}${med.toFixed(1)}ms　→ 推奨オフセット ${sug}`;
+  document.getElementById('t_calapply').disabled=(n<8);
+}
+document.getElementById('t_calstart').onclick=()=>{ CAL.on?calStop():calStart(); };
+document.getElementById('t_tap').onmousedown=()=>calTap(performance.now());
+document.getElementById('t_calapply').onclick=()=>{
+  const sug=calSuggest(); if(sug===null)return;
+  document.getElementById('t_offset').value=sug; document.getElementById('t_offsetV').textContent=sug+' ms';
+  document.getElementById('t_msg').textContent='推奨値を反映しました（保存で確定）'; setTimeout(()=>document.getElementById('t_msg').textContent='',2000);
+};
+// Space でタップ(判定調整画面のみ)
+window.addEventListener('keydown',e=>{ if(current==='timing'&&CAL.on&&e.code==='Space'){ e.preventDefault(); calTap(e.timeStamp); } });
+
+/* ===== util ===== */
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+applyTheme();
+ensureFirstRunDefaults();   // 初回起動時にデフォルトスキン/パートナーを解禁・装備(自動装備は初回のみ)
+ensureDefaultUnlocks();     // 既存データ/アップデート後も skin00・partner00 の解禁を常に保証
+initSongs();   // 保存済みの曲・記録を読み込む
+updateMenuBgm(current);   // 起動時にメニューBGM開始(自動再生が弾かれたら最初のクリックで開始)
+</script>
+</body>
+</html>
