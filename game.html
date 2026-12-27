@@ -972,6 +972,7 @@ function eventChallengeCleared(id){
   const ev=eventMetaById(id); if(!ev)return null;
   const st=eventState(id); const defs=eventStepDefs(ev); const n=defs.length;
   if(st.unlockedCount>=n) return null;
+  if(!eventChallengeReady(ev,st)) return null;   // 節目に未到達なら無効(クリア後の連続達成による報酬の多重取得を防ぐ)
   let result;
   if(eventIsLoop(ev)){
     // 周回コース: ステップ報酬を付与して次ステップへ。最終ステップ到達で1周→進捗ラップ(超過持ち越し)。
@@ -1511,6 +1512,11 @@ function eventPlayable(s, diff){
   if(diff==='Arcana' && !arcanaUnlocked(s.id))return false;
   return ownedSong(s) && isDiffUnlocked(s,diff);
 }
+// チャレンジとして挑戦可能か。未所持の曲(クリアで解禁される指定曲)は全難易度、所持済みの曲は解禁済みの難易度のみ。
+function eventChallengePlayable(s, diff){
+  if(!s||!s.diffs[diff])return false;
+  return ownedSong(s) ? eventPlayable(s,diff) : true;
+}
 function renderEventList(ev, bares, isCh){
   const box=document.getElementById('epList'); if(!box)return; box.innerHTML='';
   const loop=eventIsLoop(ev);
@@ -1519,7 +1525,7 @@ function renderEventList(ev, bares, isCh){
   for(const bare of bares){
     const s=songById('b:'+bare); const d=s?s.diffs[epDiff]:null;
     const row=document.createElement('button'); const sel=(epSelId===bare);
-    row.className='song'+(sel?' sel':'')+((targetStyle||(loop&&isCh))?' ev-challenge':'')+((!targetStyle&&!d)?' dim':'');
+    row.className='song'+(sel?' sel':'')+((targetStyle||(loop&&isCh))?' ev-challenge':'')+((!targetStyle&&!eventPlayable(s,epDiff))?' dim':'');
     if(targetStyle){
       row.innerHTML=`<div class="lv" style="color:#ffb14e">解禁</div>`+
         `<div><div class="ti">${esc(s?songTitle(s,'Master'):bare)} <span style="color:#ffb14e;font-size:11px">[解禁チャレンジ]</span></div><div class="ar">パートナー無効・Lv3ゲージ固定・Failせず完走</div></div>`+
@@ -1550,8 +1556,9 @@ function renderEventSide(ev, isCh){
   const d=s?s.diffs[epDiff]:null;
   const loop=eventIsLoop(ev);
   const chName=loop?'周回チャレンジ':'解禁チャレンジ';
-  // チャレンジは所持不問(譜面があれば可)。通常は所持＋難易度解禁が必要。
-  const playable = isCh ? !!(s && d) : eventPlayable(s, epDiff);
+  // 指定曲の解禁チャレンジ(未所持)は全難易度可。それ以外は所持＋難易度解禁が必要。
+  const playable = isCh ? eventChallengePlayable(s, epDiff) : eventPlayable(s, epDiff);
+  const lockMsg = (d && !playable) ? '<div class="pmeta" style="color:var(--muted)">🔒 この難易度は未解禁です（選曲画面で解禁できます）</div>' : '';
   const note = isCh
     ? `<div class="pmeta" style="color:#ffb14e">${chName}：パートナー無効・体力ゲージLv3固定・Failせず完走（券不要）</div>`
     : `<div class="pmeta">通常プレイで進行値を獲得（${itemIcon('eventTicket')}1枚）</div>`;
@@ -1560,7 +1567,7 @@ function renderEventSide(ev, isCh){
     `<div class="difftabs-h">${tabs}</div>`+
     `<div class="props"><div class="scoreline"><span class="badge">${d?lvDisp(d.level):'-'}</span>`+
       `<span class="bigscore">${d&&d.best?`<span style="color:${rankColor(d.best.rank)};font-weight:800">${d.best.rank}</span> ${d.best.score.toLocaleString('en-US')}`:'<span class="muted">未記録</span>'}</span></div>`+
-      `<div class="ptitle">${s?esc(songTitle(s,epDiff)):'—'}</div>${note}`+
+      `<div class="ptitle">${s?esc(songTitle(s,epDiff)):'—'}</div>${note}${lockMsg}`+
       `<div class="startrow"><div class="grow"></div><button class="startbtn" id="epStart" title="${isCh?chName:'プレイ'}"${playable?'':' disabled style="opacity:.4"'}>${btn}</button></div></div>`;
   box.querySelectorAll('.difftab[data-d]').forEach(b=>b.onclick=()=>{ epDiff=b.dataset.d; renderEventPage(); });
   const stbtn=document.getElementById('epStart'); if(stbtn&&playable)stbtn.onclick=()=>{
@@ -2101,7 +2108,10 @@ function buildPlayerSettings(){
 function startPlay(){
   const s=songById(selId), d=activeData(s);
   const isChallenge=!!playFromEventChallenge;
-  if(!isChallenge && d && d.unlock && !isDiffUnlocked(s,activeDiff)){ showScreen('select'); return; }  // 未解禁は再生不可(解禁チャレンジは例外)
+  if(!isChallenge && d && d.unlock && !isDiffUnlocked(s,activeDiff)){ showScreen('select'); return; }  // 未解禁は再生不可
+  if(isChallenge && !eventChallengePlayable(s,activeDiff)){   // チャレンジも、所持済みの曲は未解禁の難易度を再生不可(クリア直後の再挑戦も含む)
+    playFromEvent=null; playFromEventChallenge=false; showScreen('eventpage'); return;
+  }
   playing={id:selId, diff:activeDiff, eventId:(playFromEvent||null), challenge:isChallenge};
   playFromEvent=null; playFromEventChallenge=false;
   const phaseOv=null;   // フェーズ上書きは廃止
@@ -2234,12 +2244,13 @@ function showResult(r){
     }
   }
   // イベント: 解禁チャレンジ成功→曲解禁(+スタック反映)、通常プレイ→進捗を達成率ぶん加算
-  let evGain=0, evUnlockedName=null, evStageCleared=false, evStepMsg=null;
+  let evGain=0, evUnlockedName=null, evStageCleared=false, evStepMsg=null, evChallengeDone=false;
   if(!r.auto && !r.failed && playing && playing.eventId){
     const ev=eventMetaById(playing.eventId);
     if(ev){
       if(playing.challenge){ const rc=eventChallengeCleared(playing.eventId);
         if(rc){
+          evChallengeDone=true;
           if(rc.loop){ evStepMsg='★ ステップ達成！報酬を獲得'+(rc.looped?`（${rc.loops}周クリア！）`:''); }   // 報酬はgrantRewardで付与・演出発火済み
           else if(rc.unlocked){ const so=songById('b:'+rc.bare); evUnlockedName=so?songTitle(so,'Master'):rc.bare; }
           else { evStageCleared=true; }
@@ -2279,11 +2290,17 @@ function showResult(r){
     (pmode==='slow'?'Slow（記録なし）':
     (r.failed?'':(newBest?'★ ベスト更新!':'')));
   document.getElementById('rBest').style.color=(r.auto||pmode==='slow')?'var(--muted)':diffColor(playing?playing.diff:activeDiff);
+  // チャレンジをクリアしたら再挑戦ボタンを出さない(失敗時は節目に到達したままなので再挑戦できる)
+  document.getElementById('rRetry').style.display=evChallengeDone?'none':'';
   showScreen('results');
 }
 document.getElementById('rRetry').onclick=()=>{ if(playing){
   if(playing.eventId && !playing.challenge){   // イベント通常プレイの再挑戦のみ1枚必要(消費は指置きチェック通過後)
     if(getEventTickets()<1){ alert('イベントチケットが足りません（1枚必要）'); showScreen('eventpage'); return; }
+  }
+  // 解禁チャレンジのクリアで曲が所持済みになった場合など、未解禁の難易度では再挑戦できない
+  if(playing.eventId && playing.challenge && !eventChallengePlayable(songById(playing.id),playing.diff)){
+    alert('この難易度は未解禁です（選曲画面で解禁できます）'); showScreen('eventpage'); return;
   }
   selId=playing.id; activeDiff=playing.diff;
   if(playing.eventId){ playFromEvent=playing.eventId; playFromEventChallenge=!!playing.challenge; }
